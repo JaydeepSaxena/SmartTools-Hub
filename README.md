@@ -6,15 +6,11 @@ A free, static website with 21 browser-based tools for PDF, images, text, QR cod
 
 Open `index.html` in a modern browser, or serve the directory with `python -m http.server 8000` and visit `http://localhost:8000`.
 
-## Free publication with GitHub Pages
+## Production website (Cloudflare Pages)
 
-1. Go to this repository's **Settings → Pages**.
-2. Choose **Deploy from a branch** as the source.
-3. Select branch **main**, folder **/(root)**, then **Save**.
-4. After GitHub Pages finishes publishing, the expected address is:
-   https://jaydeepsaxena.github.io/SmartTools-Hub/
+https://smarttools-hub-e6q.pages.dev/
 
-GitHub Pages must be enabled by the owner in GitHub settings; committing files does not enable hosting.
+Cloudflare Pages deploys the `main` branch automatically. Framework preset: None. Build command: empty. Output directory: `.`. The public sitemap and canonical URLs use the Cloudflare address.
 
 ## Important limitations
 

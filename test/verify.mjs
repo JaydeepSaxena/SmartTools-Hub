@@ -1,0 +1,15 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { Script } from 'node:vm';
+import assert from 'node:assert/strict';
+for (const f of ['index.html','about.html','privacy.html','qr.js','QR-LICENSE.txt']) assert.ok(existsSync(f), f + ' must exist');
+const html = readFileSync('index.html','utf8');
+const inline = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]);
+assert.equal(inline.length, 1, 'expected one inline app script');
+new Script(inline[0]);
+new Script(readFileSync('qr.js','utf8'));
+assert.match(html, /Word to PDF & aligner/);
+assert.match(html, /Merge PDF/);
+assert.match(html, /Split PDF/);
+assert.match(html, /QR code generator/);
+assert.match(html, /src="qr.js"/);
+console.log('SmartTools Hub static checks passed.');

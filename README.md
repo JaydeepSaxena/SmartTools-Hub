@@ -22,7 +22,7 @@ Cloudflare Pages deploys the `main` branch automatically. Framework preset: None
 
 ## Development
 
-Run `node test/verify.mjs` to verify the website structure and browser JavaScript syntax. Tests do not guarantee every document conversion is correct; manually test representative files before advertising the service.
+Run `node test/verify.mjs` to verify the website structure and browser JavaScript syntax. Browser tests run in GitHub Actions against the locally served site and sample files. They cover common scenarios, not every document layout or browser.
 
 ## QR library license
 

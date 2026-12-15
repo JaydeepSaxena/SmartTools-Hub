@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const base = 'https://smarttools-hub-e6q.pages.dev/';
 const sitemap = readFileSync('sitemap.xml', 'utf8');
 const routes = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
-assert.equal(routes.length, 24);
+assert.equal(routes.length, 26);
 assert.equal(new Set(routes).size, routes.length);
 assert.ok(readFileSync('robots.txt','utf8').includes(base + 'sitemap.xml'));
 for (const url of routes) {
@@ -22,4 +22,4 @@ for (const url of routes) {
 new Script(readFileSync('qr.js','utf8'));
 assert.ok(readFileSync('QR-LICENSE.txt','utf8').includes('MIT'));
 assert.ok(!readFileSync('404.html','utf8').includes('index,follow'));
-console.log('24 canonical routes, 21 tool links per tool page, sitemap, robots and JavaScript syntax verified.');
+console.log('26 canonical routes, 21 tool links per tool page, sitemap, robots and JavaScript syntax verified.');

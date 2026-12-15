@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { dirname, join, resolve, extname, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { chromium } from 'playwright';
+import { PDFDocument, rgb } from 'pdf-lib';
+import { Document, Packer, Paragraph } from 'docx';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const tmp = await mkdtemp(join(tmpdir(), 'smarttools-browser-'));
+const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.xml':'application/xml','.txt':'text/plain'};
+const server = createServer(async (req,res) => {
+  const url = new URL(req.url,'http://localhost');
+  // Match the production Pages extensionless routing.
+  if (url.pathname.endsWith('.html')) {
+    res.writeHead(301,{Location:url.pathname === '/index.html' ? '/' : url.pathname.slice(0,-5)});res.end();return;
+  }
+  const path = url.pathname === '/' ? 'index.html' : url.pathname.slice(1) + (extname(url.pathname)?'':'.html');
+  try {
+    const absolute = resolve(root,path);
+    if (!absolute.startsWith(root+'/')) throw new Error('Invalid path');
+    const data = await readFile(absolute);
+    res.writeHead(200,{'Content-Type':mime[extname(absolute)]||'application/octet-stream'});res.end(data);
+  } catch {res.writeHead(404);res.end('Not found');}
+});
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+const base = 'http://127.0.0.1:'+server.address().port;
+let browser;
+try {
+  browser = await chromium.launch({headless:true});
+  const ctx=await browser.newContext({acceptDownloads:true});
+  const deps = {
+    'pdf-lib.min.js':'pdf-lib/dist/pdf-lib.min.js',
+    'pdf.min.mjs':'pdfjs-dist/build/pdf.min.mjs',
+    'pdf.worker.min.mjs':'pdfjs-dist/build/pdf.worker.min.mjs',
+    'mammoth.browser.min.js':'mammoth/mammoth.browser.min.js'
+  };
+  // Test the same pinned library builds, without depending on a live CDN.
+  await ctx.route('https://cdn.jsdelivr.net/**', async route=>{
+    const file=deps[basename(new URL(route.request().url()).pathname)];
+    if (!file) return route.abort();
+    await route.fulfill({path:join(root,'node_modules',file),contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'}});
+  });
+  // Prevent the headless print dialog while preserving actual print-preview DOM.
+  await ctx.addInitScript(()=>{window.print=()=>{window.__printInvoked=true;};const open=window.open;window.open=function(...args){const w=open.apply(window,args);if(w)w.print=()=>{w.__printInvoked=true;};return w;};});
+  const p=await ctx.newPage();p.setDefaultTimeout(12000);
+  await p.goto(base);
+  assert.equal(await p.locator('.tile').count(),21);
+  const png=Buffer.from(await p.evaluate(()=>{const c=document.createElement('canvas');c.width=80;c.height=40;c.getContext('2d').fillRect(0,0,80,40);return c.toDataURL('image/png').split(',')[1];}),'base64');
+  const img={name:'test.png',mimeType:'image/png',buffer:png};
+  const pdf=await PDFDocument.create();for(let i=0;i<2;i++){const pg=pdf.addPage([300,300]);pg.drawRectangle({x:20,y:20,width:100,height:100,color:rgb(.2,.4,.6)});}
+  const data=Buffer.from(await pdf.save());
+  const docs=[{name:'first.pdf',mimeType:'application/pdf',buffer:data},{name:'second.pdf',mimeType:'application/pdf',buffer:data}];
+  const doc=await Packer.toBuffer(new Document({sections:[{children:[new Paragraph('Alignment check'),new Paragraph('Example Word content')]}]}));
+  async function go(slug){
+    await p.goto(base);
+    await p.locator('a.tile[href="'+slug+'.html"]').click();
+    await p.waitForURL(base+'/'+slug);
+    await p.locator('#panel').waitFor({state:'visible'});
+  }
+  async function textCase(slug, value, expected, mode){
+    await go(slug);await p.locator('#text').fill(value);
+    if(mode)await p.locator('#mode').selectOption({label:mode});
+    await p.locator('#run').click();
+    const got=await p.locator('#out').innerText();
+    assert.equal(got,expected);
+  }
+  async function getDownload(){
+    const link=p.locator('#result a[download]');
+    try{await link.waitFor({timeout:25000});}catch(e){throw Error('No download: '+await p.locator('#status').innerText());}
+    const [d]=await Promise.all([p.waitForEvent('download'),link.click()]);
+    const filename=join(tmp,d.suggestedFilename());await d.saveAs(filename);
+    const bytes=await readFile(filename);assert.ok(bytes.length>0);return bytes;
+  }
+  async function image(slug,configure,dimensions,format){
+    await go(slug);await p.locator('#file').setInputFiles(img);if(configure)await configure();
+    await p.locator('#run').click();const bytes=await getDownload();
+    const meta=await p.evaluate(async({b64,format})=>{const a=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const b=await createImageBitmap(new Blob([a],{type:format}));return [b.width,b.height];},{b64:bytes.toString('base64'),format});
+    assert.deepEqual(meta,dimensions);
+    if(format==='image/png')assert.equal(bytes.readUInt32BE(0),0x89504e47);
+    if(format==='image/jpeg')assert.equal(bytes.readUInt16BE(0),0xffd8);
+  }
+  async function PDF(slug,files,count,configure){
+    await go(slug);await p.locator('#file').setInputFiles(files);if(configure)await configure();
+    await p.locator('#run').click();const bytes=await getDownload();
+    assert.equal((await PDFDocument.load(bytes)).getPageCount(),count);
+  }
+  async function printText(){
+    await go('text-to-pdf');await p.locator('#text').fill('Example text');
+    const [win]=await Promise.all([p.waitForEvent('popup'),p.locator('#run').click()]);
+    await win.locator('pre').waitFor();assert.equal(await win.locator('pre').innerText(),'Example text');
+    const bytes=await win.pdf();assert.ok(bytes.length>500);await win.close();
+  }
+  async function word(){
+    await go('word-to-pdf-aligner');
+    await p.locator('#wordfile').setInputFiles({name:'sample.docx',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:doc});
+    await p.locator('#importword').click();await p.locator('#wordpreview').getByText('Example Word content').waitFor({timeout:25000});
+    await p.locator('#align').selectOption('center');assert.equal(await p.locator('#wordpreview').evaluate(e=>getComputedStyle(e).textAlign),'center');
+    const [win]=await Promise.all([p.waitForEvent('popup'),p.locator('#run').click()]);
+    await win.getByText('Example Word content').waitFor();
+    assert.equal(await win.locator('body').evaluate(e=>getComputedStyle(e).textAlign),'center');
+    const bytes=await win.pdf();assert.ok(bytes.length>500);await win.close();
+  }
+  const cases={
+    'Image compressor':()=>image('image-compressor',null,[80,40],'image/jpeg'),
+    'Image converter':()=>image('image-converter',()=>p.locator('#format').selectOption('image/png'),[80,40],'image/png'),
+    'Image resizer':()=>image('image-resizer',async()=>{await p.locator('#w').fill('40');await p.locator('#h').fill('20');},[40,20],'image/jpeg'),
+    'Word counter':()=>textCase('word-counter','hello world','Words: 2\nCharacters: 11\nLines: 1'),
+    'Case converter':()=>textCase('case-converter','hello','HELLO','Uppercase'),
+    'Remove duplicate lines':()=>textCase('remove-duplicate-lines','a\nb\na','a\nb'),
+    'JSON formatter':()=>textCase('json-formatter','{"a":1}','{\n  "a": 1\n}'),
+    'Base64':async()=>{await textCase('base64-encoder-decoder','hello','aGVsbG8=','Encode');await textCase('base64-encoder-decoder','aGVsbG8=','hello','Decode');},
+    'URL encoder':async()=>{await textCase('url-encoder-decoder','hello world','hello%20world','Encode');await textCase('url-encoder-decoder','hello%20world','hello world','Decode');},
+    'Password generator':async()=>{await go('password-generator');await p.locator('#length').fill('24');await p.locator('#run').click();assert.match(await p.locator('#out').innerText(),/^[A-Za-z0-9!@]{24}$/);},
+    'Percentage calculator':async()=>{await go('percentage-calculator');await p.locator('#percent').fill('25');await p.locator('#amount').fill('200');await p.locator('#run').click();assert.equal(await p.locator('#out').innerText(),'50');},
+    'Text to PDF':printText,
+    'Merge PDF':()=>PDF('merge-pdf',docs,4),
+    'Compress PDF':()=>PDF('compress-pdf',docs[0],2),
+    'QR generator':async()=>{await go('qr-code-generator');await p.locator('#text').fill('https://example.com');await p.locator('#run').click();const bytes=await getDownload();assert.equal(bytes.readUInt32BE(0),0x89504e47);assert.ok(bytes.readUInt32BE(16)>100);},
+    'Split PDF':()=>PDF('split-pdf',docs[0],1,async()=>{await p.locator('#start').fill('2');await p.locator('#end').fill('2');}),
+    'Images to PDF':()=>PDF('images-to-pdf',[img,{...img,name:'test2.png'}],2),
+    'Text sorter':()=>textCase('text-sorter','z\na\nb','a\nb\nz'),
+    'SHA-256':()=>textCase('sha-256-hash','abc',createHash('sha256').update('abc').digest('hex')),
+    'CSV to JSON':()=>textCase('csv-to-json','name,city\nJaydeep,Ahmedabad',JSON.stringify([{name:'Jaydeep',city:'Ahmedabad'}],null,2)),
+    'Word to PDF aligner':word
+  };
+  let passed=0;const failures=[];
+  for(const [name,fn] of Object.entries(cases)){
+    try{await fn();passed++;console.log('PASS '+name);}
+    catch(e){failures.push(name);console.error('FAIL '+name+' — '+e.message);}
+  }
+  await p.goto(base);await p.locator('#search').fill('Word to PDF');assert.equal(await p.locator('.tile').count(),1);
+  await p.setViewportSize({width:375,height:812});await p.goto(base);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  console.log('Browser results: '+passed+'/21, navigation/search/mobile check complete.');
+  assert.deepEqual(failures,[]);
+}finally{
+  if(browser)await browser.close();
+  await new Promise(ok=>server.close(ok));
+  await rm(tmp,{recursive:true,force:true});
+}

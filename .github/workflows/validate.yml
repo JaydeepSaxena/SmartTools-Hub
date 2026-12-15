@@ -2,12 +2,19 @@ name: Check website
 on:
   push:
   pull_request:
+permissions:
+  contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: node test/verify.mjs
+      - name: Install pinned browser test dependencies
+        run: npm install --no-save --no-package-lock playwright@1.56.1 pdf-lib@1.17.1 pdfjs-dist@4.10.38 mammoth@1.8.0 docx@9.5.1
+      - run: npx playwright install --with-deps chromium
+      - run: node test/browser.mjs

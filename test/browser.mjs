@@ -11,7 +11,7 @@ import { Document, Packer, Paragraph } from 'docx';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = await mkdtemp(join(tmpdir(), 'smarttools-browser-'));
-const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.xml':'application/xml','.txt':'text/plain'};
+const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.xml':'application/xml','.txt':'text/plain','.png':'image/png'};
 const server = createServer(async (req,res) => {
   const url = new URL(req.url,'http://localhost');
   // Match the production Pages extensionless routing.
@@ -49,6 +49,11 @@ try {
   const p=await ctx.newPage();p.setDefaultTimeout(12000);
   await p.goto(base);
   assert.equal(await p.locator('.tile').count(),21);
+  assert.equal(await p.locator('meta[property="og:site_name"]').getAttribute('content'),'SmartTools Hub');
+  const favicon = await p.request.get(base+'/favicon.png');
+  assert.equal(favicon.status(),200);
+  assert.equal(favicon.headers()['content-type'],'image/png');
+  assert.ok(await p.locator('header img').evaluate(img=>img.complete&&img.naturalWidth===96));
   const png=Buffer.from(await p.evaluate(()=>{const c=document.createElement('canvas');c.width=80;c.height=40;c.getContext('2d').fillRect(0,0,80,40);return c.toDataURL('image/png').split(',')[1];}),'base64');
   const img={name:'test.png',mimeType:'image/png',buffer:png};
   const pdf=await PDFDocument.create();for(let i=0;i<2;i++){const pg=pdf.addPage([300,300]);pg.drawRectangle({x:20,y:20,width:100,height:100,color:rgb(.2,.4,.6)});}

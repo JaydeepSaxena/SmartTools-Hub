@@ -28,6 +28,7 @@ for (const url of routes) {
   assert.ok(html.split('</head>')[0].includes(adMeta), file + ': AdSense verification');
   assert.ok(html.includes('<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">'), file + ': favicon');
   assert.ok(html.includes('<meta property="og:site_name" content="SmartTools Hub">'), file + ': site name');
+  assert.ok(html.includes('<link rel="stylesheet" href="/theme.css">'), file + ': shared design');
   if (html.includes('id="grid"')) {
     assert.equal((html.match(/class="tile"/g) || []).length, 21, file + ': static navigation');
     const script = html.match(/<script>([\s\S]*?)<\/script>/);

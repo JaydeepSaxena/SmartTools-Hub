@@ -11,7 +11,7 @@ import { Document, Packer, Paragraph } from 'docx';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = await mkdtemp(join(tmpdir(), 'smarttools-browser-'));
-const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.xml':'application/xml','.txt':'text/plain','.png':'image/png'};
+const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.xml':'application/xml','.txt':'text/plain','.png':'image/png','.css':'text/css; charset=utf-8'};
 const server = createServer(async (req,res) => {
   const url = new URL(req.url,'http://localhost');
   // Match the production Pages extensionless routing.
@@ -49,6 +49,19 @@ try {
   const p=await ctx.newPage();p.setDefaultTimeout(12000);
   await p.goto(base);
   assert.equal(await p.locator('.tile').count(),21);
+  const css = await p.request.get(base+'/theme.css');
+  assert.equal(css.status(),200);
+  assert.match(css.headers()['content-type'], /text\/css/);
+  await p.locator('button[data-category="pdf"]').click();
+  assert.equal(await p.locator('.tile').count(),6);
+  assert.equal(await p.locator('button[data-category="pdf"]').getAttribute('aria-pressed'),'true');
+  await p.locator('#search').fill('no matching tool xyz');
+  assert.equal(await p.locator('.tile').count(),0);
+  assert.ok(await p.locator('.empty-state').isVisible());
+  await p.locator('#search').fill('');
+  await p.locator('button[data-category="all"]').click();
+  assert.equal(await p.locator('.tile').count(),21);
+
   assert.equal(await p.locator('meta[property="og:site_name"]').getAttribute('content'),'SmartTools Hub');
   const favicon = await p.request.get(base+'/favicon.png');
   assert.equal(favicon.status(),200);

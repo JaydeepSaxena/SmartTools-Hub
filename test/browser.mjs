@@ -202,6 +202,7 @@ try {
   await toolPage.goto(base+'/word-counter');
   await toolPage.waitForFunction(()=>JSON.parse(localStorage.getItem('smarttools.preferences.v1')).recent.includes('word-counter'));
   await toolPage.close();
+  await a.locator('#history-list a[href="/word-counter"]').waitFor({state:'visible'});
   await a.locator('#clear-history').click();
   assert.match(await a.locator('#history-list').innerText(),/No recent visits/);
   await a.locator('#profile-name').fill('Updated Name');
@@ -223,6 +224,7 @@ try {
   await a.locator('#guest-account').waitFor({state:'visible'});
   await a.locator('#google-signin').click();
   await a.getByText('Hello, Google Test',{exact:true}).waitFor();
+  await a.locator('.delete-account summary').click();
   a.once('dialog',d=>d.accept());
   await a.locator('#delete-account').click();
   await a.getByText('Your account was deleted.',{exact:true}).waitFor();

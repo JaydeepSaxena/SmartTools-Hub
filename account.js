@@ -52,6 +52,8 @@ function renderPreferences(){
       if(id==='favorite-list'){const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+catalog[slug]);remove.onclick=()=>{const next=preferences();next.favorites=next.favorites.filter(x=>x!==slug);persist(next)};item.append(remove)}list.append(item)}
   }
 }
+window.addEventListener('storage',()=>{if(auth?.currentUser)renderPreferences()});
+window.addEventListener('pageshow',()=>{if(auth?.currentUser)renderPreferences()});
 function persist(state){if(!savePreferences(state)){notice('This browser is blocking local storage. Preferences could not be saved.',true);return}renderPreferences()}
 for(const [slug,title] of Object.entries(catalog)){const option=document.createElement('option');option.value=slug;option.textContent=title;$('favorite-select').append(option)}
 $('favorite-form').addEventListener('submit',e=>{e.preventDefault();if(!auth?.currentUser)return;const state=preferences(),slug=$('favorite-select').value;if(Object.hasOwn(catalog,slug)&&!state.favorites.includes(slug)){state.favorites.push(slug);persist(state)}});

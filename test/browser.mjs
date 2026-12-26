@@ -31,7 +31,31 @@ const base = 'http://127.0.0.1:'+server.address().port;
 let browser;
 try {
   browser = await chromium.launch({headless:true});
+  const mockAuth=`
+    let listener;
+    const storageKey='mock.firebase.user';
+    const hydrate=value=>value?{...value,getIdToken:async()=>''}:null;
+    const auth={currentUser:hydrate(JSON.parse(localStorage.getItem(storageKey)||'null'))};
+    const user=(email,verified=false)=>({uid:email,email,emailVerified:verified,displayName:'',providerData:[{providerId:'password'}],metadata:{creationTime:'2026-12-26T00:00:00Z'},getIdToken:async()=>''});
+    function change(value){auth.currentUser=value;if(value)localStorage.setItem(storageKey,JSON.stringify(value));else localStorage.removeItem(storageKey);listener?.(value)}
+    window.addEventListener('storage',e=>{if(e.key===storageKey){auth.currentUser=hydrate(JSON.parse(e.newValue||'null'));listener?.(auth.currentUser)}});
+    export function getAuth(){return auth}
+    export function onAuthStateChanged(a,fn){listener=fn;queueMicrotask(()=>fn(a.currentUser));return ()=>{}}
+    export async function createUserWithEmailAndPassword(a,email,password){const u=user(email);change(u);return {user:u}}
+    export async function signInWithEmailAndPassword(a,email,password){if(password==='wrongpass')throw {code:'auth/invalid-credential'};const u=user(email,true);change(u);return {user:u}}
+    export async function updateProfile(u,info){Object.assign(u,info);localStorage.setItem(storageKey,JSON.stringify(u))}
+    export async function sendEmailVerification(u){}
+    export async function sendPasswordResetEmail(a,email){}
+    export async function reload(u){u.emailVerified=true;localStorage.setItem(storageKey,JSON.stringify(u))}
+    export async function signOut(a){change(null)}
+    export async function deleteUser(u){change(null)}
+    export class GoogleAuthProvider{setCustomParameters(){}}
+    export async function signInWithPopup(a,p){const u=user('google@example.test',true);u.displayName='Google Test';u.providerData=[{providerId:'google.com'}];change(u);return {user:u}}
+  `;
+  const routeFirebase=ctx=>ctx.route('https://www.gstatic.com/firebasejs/13.5.1/**',route=>route.fulfill({body:route.request().url().endsWith('firebase-app.js')?'export const initializeApp = cfg => cfg;':mockAuth,contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'}}));
   const ctx=await browser.newContext({acceptDownloads:true});
+  await routeFirebase(ctx);
+  await ctx.addInitScript(()=>localStorage.setItem('mock.firebase.user',JSON.stringify({uid:'tool-test',email:'tools@example.test',displayName:'Tool tester',emailVerified:true})));
   const deps = {
     'pdf-lib.min.js':'pdf-lib/dist/pdf-lib.min.js',
     'pdf.min.mjs':'pdfjs-dist/build/pdf.min.mjs',
@@ -158,27 +182,25 @@ try {
   // Exercise account UI against a controlled Firebase SDK double. No real accounts,
   // passwords or email messages are created by the CI job.
   const authCtx=await browser.newContext({viewport:{width:375,height:812}});
-  const mockAuth=`
-    let listener;
-    const auth={currentUser:null};
-    const user=(email,verified=false)=>({email,emailVerified:verified,displayName:'',getIdToken:async()=>''});
-    function change(value){auth.currentUser=value;listener?.(value)}
-    export function getAuth(){return auth}
-    export function onAuthStateChanged(a,fn){listener=fn;queueMicrotask(()=>fn(a.currentUser));return ()=>{}}
-    export async function createUserWithEmailAndPassword(a,email,password){const u=user(email);change(u);return {user:u}}
-    export async function signInWithEmailAndPassword(a,email,password){if(password==='wrongpass')throw {code:'auth/invalid-credential'};const u=user(email,true);change(u);return {user:u}}
-    export async function updateProfile(u,info){Object.assign(u,info)}
-    export async function sendEmailVerification(u){}
-    export async function sendPasswordResetEmail(a,email){}
-    export async function reload(u){u.emailVerified=true}
-    export async function signOut(a){change(null)}
-    export async function deleteUser(u){change(null)}
-    export class GoogleAuthProvider{setCustomParameters(){}}
-    export async function signInWithPopup(a,p){const u=user('google@example.test',true);u.displayName='Google Test';change(u);return {user:u}}
-  `;
-  await authCtx.route('https://www.gstatic.com/firebasejs/13.5.1/**',route=>route.fulfill({body:route.request().url().endsWith('firebase-app.js')?'export const initializeApp = cfg => cfg;':mockAuth,contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'}}));
+  await routeFirebase(authCtx);
   const a=await authCtx.newPage();a.setDefaultTimeout(12000);
-  await a.goto(base+'/account?mode=register');
+  const guest=await authCtx.newPage();
+  // The main search was filtered just before this test: retrieve the full catalogue.
+  await p.goto(base);
+  const allRoutes=await p.locator('.tile').evaluateAll(tiles=>tiles.map(t=>t.getAttribute('href').replace(/\.html$/,'')));
+  assert.equal(allRoutes.length,21);
+  for(const slug of allRoutes){
+    await guest.goto(base+'/'+slug);
+    assert.ok(await guest.locator('#tool-auth-gate').isVisible(),slug+' locked');
+    assert.ok(!(await guest.locator('#panel').isVisible()),slug+' panel hidden');
+    assert.equal(await guest.locator('#panel').getAttribute('inert'),'');
+    await guest.locator('#gate-login').waitFor();
+    await guest.waitForFunction(slug=>document.querySelector('#gate-login').getAttribute('href').includes('next='+slug),slug);
+  }
+  await guest.goto(base+'/word-counter');await guest.locator('#gate-register').click();
+  await guest.waitForURL(base+'/account?mode=register&next=word-counter');
+  await guest.close();
+  await a.goto(base+'/account?mode=register&next=word-counter');
   await a.locator('#register-form').waitFor({state:'visible'});
   assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await a.locator('#register-name').fill('Test Member');
@@ -192,6 +214,13 @@ try {
   await a.locator('#member-account').waitFor({state:'visible'});
   await a.getByText('Account created.',{exact:false}).waitFor();
   assert.match(await a.locator('#member-title').innerText(),/Test Member/);
+  assert.equal(await a.locator('#return-tool').getAttribute('href'),'/word-counter');
+  assert.equal(await a.locator('#avatar-initials').innerText(),'TM');
+  await a.locator('[data-avatar-choice="ocean"]').click();
+  assert.equal(await a.locator('#member-avatar').getAttribute('data-color'),'ocean');
+  await a.reload();await a.locator('#member-account').waitFor({state:'visible'});
+  assert.equal(await a.locator('#member-avatar').getAttribute('data-color'),'ocean');
+  assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await a.locator('#refresh-verification').click();
   await a.getByText('Your email is verified.',{exact:true}).waitFor();
   await a.locator('#favorite-select').selectOption('word-counter');
@@ -201,7 +230,7 @@ try {
   const toolPage=await authCtx.newPage();
   await toolPage.goto(base+'/word-counter');
   await toolPage.waitForFunction(()=>JSON.parse(localStorage.getItem('smarttools.preferences.v1')).recent.includes('word-counter'));
-  await toolPage.close();
+  await toolPage.locator('#panel').waitFor({state:'visible'});
   await a.locator('#history-list a[href="/word-counter"]').waitFor({state:'visible'});
   await a.locator('#clear-history').click();
   assert.match(await a.locator('#history-list').innerText(),/No recent visits/);
@@ -210,6 +239,7 @@ try {
   await a.getByText('Hello, Updated Name',{exact:true}).waitFor();
   await a.locator('#logout').click();
   await a.locator('#guest-account').waitFor({state:'visible'});
+  await toolPage.locator('#tool-auth-gate').waitFor({state:'visible'});assert.ok(!(await toolPage.locator('#panel').isVisible()));await toolPage.close();
   await a.locator('#login-tab').click();
   await a.locator('#login-email').fill('member@example.test');
   await a.locator('#reset-password').click();
@@ -229,6 +259,9 @@ try {
   await a.locator('#delete-account').click();
   await a.getByText('Your account was deleted.',{exact:true}).waitFor();
   await authCtx.close();
+  const offline=await browser.newContext();
+  await offline.route('https://www.gstatic.com/**',route=>route.abort());
+  const off=await offline.newPage();await off.goto(base+'/word-counter');await off.locator('#gate-title').filter({hasText:'Unable to verify your session'}).waitFor();assert.ok(!(await off.locator('#panel').isVisible()));await offline.close();
   console.log('PASS account UI: signup, validation, verification, profile, favourites, opt-in history, reset, sign-in and sign-out, Google flow and deletion (mock Firebase).');
 
 }finally{

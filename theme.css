@@ -95,3 +95,10 @@ footer a{font-weight:600;text-decoration:none}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}.tile:hover,.tile:focus-visible,button:hover{transform:none}}
 
 .site-nav .nav-account{background:#4850d9;color:#fff;padding:8px 13px;border-radius:9px}.site-nav .nav-account:hover,.site-nav .nav-account:focus-visible{background:#393fba;color:#fff}@media(max-width:650px){.site-nav{flex-wrap:wrap;gap:10px}.site-nav .nav-account{padding:6px 9px}}
+
+/* All tool interfaces stay hidden until Firebase resolves an authenticated session. */
+#panel:not([data-member-ready="true"]){display:none!important}
+.tool-auth-gate{display:flex;gap:20px;align-items:center;padding:26px 30px;margin:24px 0;background:linear-gradient(125deg,#fff,#eef0ff);border:1px solid #cfd5fb;border-radius:20px;box-shadow:0 12px 32px #31388812}
+.tool-auth-gate[hidden]{display:none!important}.gate-icon{font-size:32px;display:grid;place-items:center;flex:none;width:66px;height:66px;border-radius:20px;color:#fff;background:linear-gradient(145deg,#5369ee,#7546ce);box-shadow:0 8px 20px #4650ea30}
+.tool-auth-gate h2{font-size:24px;margin:0 0 7px;color:#182345}.tool-auth-gate p{margin:0 0 15px;color:#50607b;line-height:1.5}.gate-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.gate-actions a{font-weight:750;padding:10px 16px;border-radius:10px;color:#4149bd;text-decoration:none}.gate-actions .gate-primary{background:#454bd2;color:#fff}.gate-actions a:hover{filter:brightness(.94)}
+@media(max-width:550px){.tool-auth-gate{align-items:flex-start;padding:21px 17px;gap:13px}.gate-icon{width:42px;height:42px;border-radius:12px;font-size:21px}.tool-auth-gate h2{font-size:19px}.gate-actions a{font-size:13px;padding:9px 11px}}

@@ -6,13 +6,13 @@
 <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/account.css"></head>
 <body><header class="site-header"><a class="brand" href="/"><b><img src="/favicon.png" alt="" width="34" height="34">SmartTools Hub</b></a><nav class="site-nav" aria-label="Main navigation"><a href="/#tools">Tools</a><a href="/about">About</a><a href="/help">Help</a><a class="nav-primary" href="/account" aria-current="page">Account</a></nav></header>
 <main class="account-main">
-<section class="account-hero"><div class="account-orb"></div><img src="/favicon.png" alt="" width="54" height="54"><h1>Your SmartTools account.</h1><p>Make the toolkit yours. Save your favourite tools and return to the tools you use most.</p><div class="account-benefits"><span>✓ Free account</span><span>✓ Optional registration</span><span>✓ Files stay on your device</span></div><a href="/#tools">Continue without signing in →</a></section>
+<section class="account-hero" id="account-hero"><div class="account-orb"></div><img src="/favicon.png" alt="" width="54" height="54"><h1>Your tools. Your workspace.</h1><p>One free account unlocks all 21 tools. Keep your favourites and get back to work faster.</p><div class="account-benefits"><span>✓ Free account</span><span>✓ 21 tools unlocked</span><span>✓ Files stay on your device</span></div><a href="/#tools">Explore the tool collection →</a></section>
 <section class="account-card" aria-label="Account details">
 <div id="loading-account" role="status">Connecting to Firebase Authentication…</div>
 <div id="account-notice" class="account-notice" role="status" aria-live="polite" hidden></div>
-<noscript><p>JavaScript is required to sign in. You can still use the public tools.</p></noscript>
+<noscript><p>JavaScript is required to sign in. Enable JavaScript to continue.</p></noscript>
 <div id="guest-account" hidden>
-<h2 id="account-title">Welcome back</h2><p id="account-subtitle">Sign in to manage your account.</p>
+<p class="requested-tool" id="requested-tool" hidden></p><h2 id="account-title">Welcome back</h2><p id="account-subtitle">Sign in to access your tools and dashboard.</p>
 <div class="auth-tabs" aria-label="Account mode"><button type="button" id="login-tab" aria-pressed="true">Sign in</button><button type="button" id="register-tab" aria-pressed="false">Create account</button></div>
 <form id="login-form" method="post">
 <label>Email address<input id="login-email" type="email" name="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></label>
@@ -32,15 +32,39 @@
 <p class="auth-small">Google sign-in opens a secure Google window. <a href="/privacy">How we handle account data</a>.</p>
 </div>
 <div id="member-account" hidden>
-<h2 id="member-title">Your dashboard</h2><p id="member-email"></p><p id="member-verification" class="verification-status"></p>
-<div id="verify-actions" class="auth-actions" hidden><button type="button" id="resend-verification">Send verification email</button><button class="account-secondary" type="button" id="refresh-verification">I've verified — refresh</button></div>
-<form id="profile-form" method="post"><label>Display name<input id="profile-name" name="name" autocomplete="name" type="text" maxlength="80" required></label><button class="account-secondary" type="submit">Save name</button></form>
-<div class="auth-actions"><a class="account-link-button" href="/#tools">Browse all tools</a><button class="account-secondary" id="logout" type="button">Sign out</button></div>
-<details class="delete-account"><summary>Delete account</summary><p>This permanently removes your Firebase Authentication account. If requested, sign out and sign back in before deleting it. Saved browser preferences are separate.</p><button id="delete-account" type="button">Delete my account</button></details>
+<section class="profile-banner" aria-label="Profile overview">
+  <div class="profile-cover"></div>
+  <div class="profile-identity"><div class="profile-avatar" id="member-avatar" data-color="indigo"><img id="avatar-photo" alt="" referrerpolicy="no-referrer" hidden><span id="avatar-initials">ST</span></div>
+    <div class="profile-identity-copy"><p class="profile-kicker">YOUR WORKSPACE</p><h2 id="member-title">Your dashboard</h2><p id="member-email"></p><p id="member-verification" class="verification-status"></p></div>
+    <div class="profile-banner-actions"><a class="profile-primary" href="/#tools">Explore tools <span aria-hidden="true">↗</span></a><button class="profile-logout" id="logout" type="button">Sign out</button></div>
+  </div>
+  <a id="return-tool" class="return-tool" hidden>Open requested tool →</a>
+  <div class="profile-stats"><div><strong>21</strong><span>Tools unlocked</span></div><div><strong id="favorite-count">0</strong><span>Favourites</span></div><div><strong id="recent-count">0</strong><span>Recent tools</span></div><div><strong>Free</strong><span>Membership</span></div></div>
+</section>
+<div class="profile-section-heading"><div><h2>Account settings</h2><p>Personalize your profile and manage your sign-in.</p></div><a href="#dashboard-tools">My tools ↓</a></div>
+<div class="profile-settings-grid">
+  <section class="profile-settings-card"><h3>Personal details</h3><p>Choose how your name and avatar appear.</p>
+    <form id="profile-form" method="post"><label>Display name<input id="profile-name" name="name" autocomplete="name" type="text" maxlength="80" required></label><button class="account-secondary" type="submit">Save name</button></form>
+    <div class="avatar-picker"><h4>Choose your avatar</h4><p>Avatar preferences are saved on this browser.</p><div class="avatar-choices" aria-label="Avatar styles">
+      <button type="button" data-avatar-choice="indigo" aria-label="Indigo avatar" aria-pressed="false">Aa</button>
+      <button type="button" data-avatar-choice="ocean" aria-label="Ocean avatar" aria-pressed="false">Aa</button>
+      <button type="button" data-avatar-choice="mint" aria-label="Mint avatar" aria-pressed="false">Aa</button>
+      <button type="button" data-avatar-choice="rose" aria-label="Rose avatar" aria-pressed="false">Aa</button>
+      <button type="button" data-avatar-choice="sunset" aria-label="Sunset avatar" aria-pressed="false">Aa</button>
+      <button type="button" data-avatar-choice="slate" aria-label="Slate avatar" aria-pressed="false">Aa</button>
+      <button type="button" id="avatar-google" data-avatar-choice="photo" aria-label="Google profile photo" aria-pressed="false" hidden>G</button>
+    </div></div>
+  </section>
+  <section class="profile-settings-card security-card"><h3>Sign-in &amp; security</h3><p>Review your account information.</p>
+    <dl class="account-data"><div><dt>Email</dt><dd id="account-email-detail"></dd></div><div><dt>Sign-in method</dt><dd id="account-provider"></dd></div><div><dt>Member since</dt><dd id="account-since"></dd></div></dl>
+    <div id="verify-actions" class="auth-actions" hidden><button type="button" id="resend-verification">Send verification email</button><button class="account-secondary" type="button" id="refresh-verification">I've verified — refresh</button></div>
+    <details class="delete-account"><summary>Delete account</summary><p>This permanently removes your Firebase Authentication account. If requested, sign out and sign back in before deleting it. Saved browser preferences are separate.</p><button id="delete-account" type="button">Delete my account</button></details>
+  </section>
+</div>
 </div></section>
 <section id="dashboard-tools" class="dashboard-tools" hidden>
-<div class="dashboard-card"><h2>Favourite tools</h2><p>Saved on this browser only, not synced to your account.</p><form id="favorite-form" method="post"><label for="favorite-select">Choose a tool</label><div class="auth-actions"><select id="favorite-select"></select><button type="submit">Save favourite</button></div></form><ul id="favorite-list" class="dashboard-list"></ul></div>
-<div class="dashboard-card"><h2>Recent tools</h2><p>Optional history of tool pages opened on this device. File names, input text and results are never recorded.</p><label class="history-toggle"><input type="checkbox" id="history-enabled"> Remember tool visits on this browser</label><ul id="history-list" class="dashboard-list"></ul><button class="account-secondary" id="clear-history" type="button">Clear recent tools</button></div>
+<div class="dashboard-card"><h2><span class="section-icon" aria-hidden="true">★</span> Favourite tools</h2><p>Saved on this browser only, not synced to your account.</p><form id="favorite-form" method="post"><label for="favorite-select">Choose a tool</label><div class="auth-actions"><select id="favorite-select"></select><button type="submit">Save favourite</button></div></form><ul id="favorite-list" class="dashboard-list"></ul></div>
+<div class="dashboard-card"><h2><span class="section-icon recent-icon" aria-hidden="true">◷</span> Recent tools</h2><p>Optional history of tool pages opened on this device. File names, input text and results are never recorded.</p><label class="history-toggle"><input type="checkbox" id="history-enabled"> Remember tool visits on this browser</label><ul id="history-list" class="dashboard-list"></ul><button class="account-secondary" id="clear-history" type="button">Clear recent tools</button></div>
 </section>
 </main><footer>SmartTools Hub · Free browser-based utilities · <a href="/about">About</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/help">Help &amp; feedback</a></footer>
 <script type="module" src="/account.js"></script></body></html>

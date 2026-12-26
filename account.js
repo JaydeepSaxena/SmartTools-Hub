@@ -1,15 +1,6 @@
 import {catalog,preferences,savePreferences} from '/tool-preferences.js';
 const $=id=>document.getElementById(id);
-// Public Firebase web configuration. No service-account keys or client secrets.
-const config={
-  apiKey:"AIzaSyCSbPcL8-UYdtEh92j7rO2Ns34sxt29sys",
-  authDomain:"smarttools-hub-a5355.firebaseapp.com",
-  projectId:"smarttools-hub-a5355",
-  storageBucket:"smarttools-hub-a5355.firebasestorage.app",
-  messagingSenderId:"227621039140",
-  appId:"1:227621039140:web:25e13e9c2fe83ac3713cb1"
-};
-const sdkRoot='https://www.gstatic.com/firebasejs/13.5.1/';
+import {connectFirebase} from '/firebase-client.js';
 let auth,api,busy=false;
 const notice=(message='',error=false)=>{const box=$('account-notice');box.textContent=message;box.hidden=!message;box.dataset.error=String(error)};
 const errorMessage=e=>{
@@ -29,14 +20,41 @@ const errorMessage=e=>{
     default:return 'The account action could not be completed. Please try again.';
   }
 };
-function mode(register){$('login-form').hidden=register;$('register-form').hidden=!register;$('login-tab').setAttribute('aria-pressed',String(!register));$('register-tab').setAttribute('aria-pressed',String(register));$('account-title').textContent=register?'Create your account':'Welcome back';$('account-subtitle').textContent=register?'Register free with your email or Google.':'Sign in to manage your account.';notice()}
+function mode(register){$('login-form').hidden=register;$('register-form').hidden=!register;$('login-tab').setAttribute('aria-pressed',String(!register));$('register-tab').setAttribute('aria-pressed',String(register));$('account-title').textContent=register?'Create your account':'Welcome back';$('account-subtitle').textContent=register?'Register free with your email or Google.':'Sign in to access your tools and dashboard.';notice()}
+const nextSlug=new URLSearchParams(location.search).get('next');
+const nextTool=Object.hasOwn(catalog,nextSlug)?nextSlug:null;
+const returnLink=$('return-tool');
+if(nextTool){returnLink.href='/'+nextTool;returnLink.textContent='Open '+catalog[nextTool];$('requested-tool').textContent='Sign in to use '+catalog[nextTool]+'.';$('requested-tool').hidden=false}
+const avatarColors=['indigo','ocean','mint','rose','sunset','slate'];
+const avatarKey=user=>'smarttools.avatar.v1.'+user.uid;
+const googlePhoto=user=>{try{const url=new URL(user.photoURL);return url.protocol==='https:'&&(url.hostname==='googleusercontent.com'||url.hostname.endsWith('.googleusercontent.com'))?url.href:''}catch{return ''}};
+function getAvatar(user){try{const value=localStorage.getItem(avatarKey(user));if(avatarColors.includes(value)||value==='photo')return value}catch{}return googlePhoto(user)?'photo':'indigo'}
+function renderAvatar(user){
+  const pick=getAvatar(user);const avatar=$('member-avatar'),photo=$('avatar-photo'),letters=$('avatar-initials');
+  avatar.dataset.color=avatarColors.includes(pick)?pick:'indigo';
+  const name=user.displayName||user.email||'SmartTools';letters.textContent=name.trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toUpperCase().slice(0,4)||'ST';
+  const src=pick==='photo'?googlePhoto(user):'';photo.hidden=!src;letters.hidden=!!src;if(src){if(photo.src!==src)photo.src=src}else photo.removeAttribute('src');
+  $('avatar-google').hidden=!googlePhoto(user);
+  document.querySelectorAll('[data-avatar-choice]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.avatarChoice===pick)));
+}
+$('avatar-photo').addEventListener('error',()=>{$('avatar-photo').hidden=true;$('avatar-initials').hidden=false});
+document.querySelectorAll('[data-avatar-choice]').forEach(button=>button.addEventListener('click',()=>{
+  const user=auth?.currentUser;if(!user)return;const choice=button.dataset.avatarChoice;
+  if(!avatarColors.includes(choice)&&choice!=='photo')return;
+  try{localStorage.setItem(avatarKey(user),choice);renderAvatar(user);notice('Avatar updated on this browser.')}catch{notice('Your browser could not save the avatar preference.',true)}
+}));
 function renderUser(user){
-  $('guest-account').hidden=!!user;$('member-account').hidden=!user;$('dashboard-tools').hidden=!user;
+  $('guest-account').hidden=!!user;$('member-account').hidden=!user;$('dashboard-tools').hidden=!user;$('account-hero').hidden=!!user;document.querySelector('.account-main').classList.toggle('is-member',!!user);
   if(!user){$('login-form').reset();$('register-form').reset();return}
   $('member-title').textContent=user.displayName?'Hello, '+user.displayName:'Your dashboard';
-  $('member-email').textContent=user.email||'';
+  $('member-email').textContent=user.email||'No email';
+  $('account-email-detail').textContent=user.email||'Not provided';
+  $('account-provider').textContent=(user.providerData||[]).map(p=>p.providerId==='google.com'?'Google':p.providerId==='password'?'Email & password':p.providerId).join(' · ')||'Firebase Authentication';
+  const created=new Date(user.metadata?.creationTime||'');$('account-since').textContent=Number.isNaN(created.getTime())?'Not available':created.toLocaleDateString(undefined,{month:'short',year:'numeric'});
+  $('member-verification').dataset.verified=String(!!user.emailVerified);
+  returnLink.hidden=!nextTool;renderAvatar(user);
   $('profile-name').value=user.displayName||'';
-  $('member-verification').textContent=user.emailVerified?'✓ Email verified':'Email not verified. Check your inbox.';
+  $('member-verification').textContent=user.emailVerified?'✓ Email verified':'Email not verified';
   $('verify-actions').hidden=user.emailVerified||!user.email;
   $('login-form').reset();$('register-form').reset();renderPreferences();
 }
@@ -44,7 +62,7 @@ function setBusy(value){busy=value;document.querySelectorAll('.account-card butt
 async function action(fn){if(!auth||busy)return;setBusy(true);notice();try{await fn()}catch(e){notice(errorMessage(e),true)}finally{setBusy(false)}}
 function requireUser(){const user=auth.currentUser;if(!user)throw Error('Not signed in');return user}
 function renderPreferences(){
-  const state=preferences();$('history-enabled').checked=state.remember;
+  const state=preferences();$('history-enabled').checked=state.remember;$('favorite-count').textContent=state.favorites.length;$('recent-count').textContent=state.recent.length;
   for(const [id,items] of [['favorite-list',state.favorites],['history-list',state.recent]]){
     const list=$(id);list.replaceChildren();
     if(!items.length){const li=document.createElement('li');li.textContent=id==='favorite-list'?'No favourites yet.':'No recent visits.';list.append(li)}
@@ -73,10 +91,9 @@ $('resend-verification').onclick=()=>action(async()=>{const user=requireUser();i
 $('refresh-verification').onclick=()=>action(async()=>{const user=requireUser();await api.reload(user);await user.getIdToken(true);renderUser(user);notice(user.emailVerified?'Your email is verified.':'Not verified yet. Open the link in your inbox, then refresh.')});
 $('profile-form').addEventListener('submit',e=>{e.preventDefault();const name=$('profile-name').value.trim();if(!name){notice('Enter a display name.',true);return}action(async()=>{const user=requireUser();await api.updateProfile(user,{displayName:name});renderUser(user);notice('Name updated.')})});
 $('logout').onclick=()=>action(async()=>{await api.signOut(auth);notice('You are signed out.')});
-$('delete-account').onclick=()=>{if(!auth?.currentUser||!confirm('Permanently delete your SmartTools Hub account? This cannot be undone.'))return;action(async()=>{await api.deleteUser(requireUser());notice('Your account was deleted.')})};
+$('delete-account').onclick=()=>{if(!auth?.currentUser||!confirm('Permanently delete your SmartTools Hub account? This cannot be undone.'))return;action(async()=>{const user=requireUser();const key=avatarKey(user);await api.deleteUser(user);try{localStorage.removeItem(key)}catch{}notice('Your account was deleted.')})};
 mode(new URLSearchParams(location.search).get('mode')==='register');
 try{
-  const [appModule,authModule]=await Promise.all([import(sdkRoot+'firebase-app.js'),import(sdkRoot+'firebase-auth.js')]);
-  api=authModule;auth=api.getAuth(appModule.initializeApp(config));
+  ({auth,api}=await connectFirebase());
   api.onAuthStateChanged(auth,user=>{$('loading-account').hidden=true;renderUser(user)},()=>{$('loading-account').hidden=true;notice('Could not check your sign-in status. Try refreshing.',true)});
-}catch{$('loading-account').hidden=true;notice('Could not load Firebase Authentication. Refresh or use the public tools without signing in.',true)}
+}catch{$('loading-account').hidden=true;notice('Could not load Firebase Authentication. Refresh the page and check your connection.',true)}

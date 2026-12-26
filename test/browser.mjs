@@ -154,6 +154,81 @@ try {
   await p.setViewportSize({width:375,height:812});await p.goto(base);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   console.log('Browser results: '+passed+'/21, navigation/search/mobile check complete.');
   assert.deepEqual(failures,[]);
+
+  // Exercise account UI against a controlled Firebase SDK double. No real accounts,
+  // passwords or email messages are created by the CI job.
+  const authCtx=await browser.newContext({viewport:{width:375,height:812}});
+  const mockAuth=`
+    let listener;
+    const auth={currentUser:null};
+    const user=(email,verified=false)=>({email,emailVerified:verified,displayName:'',getIdToken:async()=>''});
+    function change(value){auth.currentUser=value;listener?.(value)}
+    export function getAuth(){return auth}
+    export function onAuthStateChanged(a,fn){listener=fn;queueMicrotask(()=>fn(a.currentUser));return ()=>{}}
+    export async function createUserWithEmailAndPassword(a,email,password){const u=user(email);change(u);return {user:u}}
+    export async function signInWithEmailAndPassword(a,email,password){if(password==='wrongpass')throw {code:'auth/invalid-credential'};const u=user(email,true);change(u);return {user:u}}
+    export async function updateProfile(u,info){Object.assign(u,info)}
+    export async function sendEmailVerification(u){}
+    export async function sendPasswordResetEmail(a,email){}
+    export async function reload(u){u.emailVerified=true}
+    export async function signOut(a){change(null)}
+    export async function deleteUser(u){change(null)}
+    export class GoogleAuthProvider{setCustomParameters(){}}
+    export async function signInWithPopup(a,p){const u=user('google@example.test',true);u.displayName='Google Test';change(u);return {user:u}}
+  `;
+  await authCtx.route('https://www.gstatic.com/firebasejs/13.5.1/**',route=>route.fulfill({body:route.request().url().endsWith('firebase-app.js')?'export const initializeApp = cfg => cfg;':mockAuth,contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'}}));
+  const a=await authCtx.newPage();a.setDefaultTimeout(12000);
+  await a.goto(base+'/account?mode=register');
+  await a.locator('#register-form').waitFor({state:'visible'});
+  assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await a.locator('#register-name').fill('Test Member');
+  await a.locator('#register-email').fill('member@example.test');
+  await a.locator('#register-password').fill('test-password-123');
+  await a.locator('#register-confirm').fill('another-password');
+  await a.locator('#register-submit').click();
+  assert.match(await a.locator('#account-notice').innerText(),/Passwords do not match/);
+  await a.locator('#register-confirm').fill('test-password-123');
+  await a.locator('#register-submit').click();
+  await a.locator('#member-account').waitFor({state:'visible'});
+  await a.getByText('Account created.',{exact:false}).waitFor();
+  assert.match(await a.locator('#member-title').innerText(),/Test Member/);
+  await a.locator('#refresh-verification').click();
+  await a.getByText('Your email is verified.',{exact:true}).waitFor();
+  await a.locator('#favorite-select').selectOption('word-counter');
+  await a.locator('#favorite-form button').click();
+  assert.ok(await a.locator('#favorite-list a[href="/word-counter"]').isVisible());
+  await a.locator('#history-enabled').check();
+  const toolPage=await authCtx.newPage();
+  await toolPage.goto(base+'/word-counter');
+  await toolPage.waitForFunction(()=>JSON.parse(localStorage.getItem('smarttools.preferences.v1')).recent.includes('word-counter'));
+  await toolPage.close();
+  await a.locator('#clear-history').click();
+  assert.match(await a.locator('#history-list').innerText(),/No recent visits/);
+  await a.locator('#profile-name').fill('Updated Name');
+  await a.locator('#profile-form button').click();
+  await a.getByText('Hello, Updated Name',{exact:true}).waitFor();
+  await a.locator('#logout').click();
+  await a.locator('#guest-account').waitFor({state:'visible'});
+  await a.locator('#login-tab').click();
+  await a.locator('#login-email').fill('member@example.test');
+  await a.locator('#reset-password').click();
+  await a.getByText('If an account exists',{exact:false}).waitFor();
+  await a.locator('#login-password').fill('wrongpass');
+  await a.locator('#login-submit').click();
+  await a.getByText('Sign-in failed.',{exact:false}).waitFor();
+  await a.locator('#login-password').fill('test-password-123');
+  await a.locator('#login-submit').click();
+  await a.locator('#member-account').waitFor({state:'visible'});
+  await a.locator('#logout').click();
+  await a.locator('#guest-account').waitFor({state:'visible'});
+  await a.locator('#google-signin').click();
+  await a.getByText('Hello, Google Test',{exact:true}).waitFor();
+  a.once('dialog',d=>d.accept());
+  await a.locator('#delete-account').click();
+  await a.getByText('Your account was deleted.',{exact:true}).waitFor();
+  await authCtx.close();
+  console.log('PASS account UI: signup, validation, verification, profile, favourites, opt-in history, reset, sign-in and sign-out, Google flow and deletion (mock Firebase).');
+
 }finally{
   if(browser)await browser.close();
   await new Promise(ok=>server.close(ok));

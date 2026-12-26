@@ -29,6 +29,7 @@ for (const url of routes) {
   assert.ok(html.includes('<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">'), file + ': favicon');
   assert.ok(html.includes('<meta property="og:site_name" content="SmartTools Hub">'), file + ': site name');
   assert.ok(html.includes('<link rel="stylesheet" href="/theme.css">'), file + ': shared design');
+  assert.ok(html.includes('href="/account"'), file + ': account navigation');
   if (html.includes('id="grid"')) {
     assert.equal((html.match(/class="tile"/g) || []).length, 21, file + ': static navigation');
     const script = html.match(/<script>([\s\S]*?)<\/script>/);
@@ -40,3 +41,12 @@ new Script(readFileSync('qr.js','utf8'));
 assert.ok(readFileSync('QR-LICENSE.txt','utf8').includes('MIT'));
 assert.ok(!readFileSync('404.html','utf8').includes('index,follow'));
 console.log('26 canonical routes, 21 tool links per tool page, sitemap, robots, branding, verification and JavaScript syntax verified.');
+
+const account = readFileSync('account.html','utf8');
+assert.ok(account.includes('name="robots" content="noindex,follow"'));
+assert.ok(account.includes('src="/account.js"'));
+assert.ok(!account.includes('google-site-verification'));
+assert.ok(!sitemap.includes('/account'));
+for(const file of ['account.js','tool-preferences.js','account.css'])assert.ok(readFileSync(file,'utf8').length>100);
+assert.ok(readFileSync('privacy.html','utf8').includes('Firebase Authentication'));
+console.log('Optional account navigation, assets and privacy disclosure verified.');

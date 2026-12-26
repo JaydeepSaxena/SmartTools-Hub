@@ -18,11 +18,11 @@ Cloudflare Pages deploys the `main` branch automatically. Framework preset: None
 - DOCX import uses Mammoth 1.8.0 from jsDelivr. Save to PDF uses your browser's print dialog. Detailed Word formatting may change.
 - The QR generator is bundled from the MIT-licensed qrcode-generator project.
 - PDF "compression" rasterizes pages and **may increase file size**; selectable text, links, and forms can be lost.
-- No registration or payment is required for the public tools. Optional accounts use Firebase Authentication (email/password and Google), on the existing Spark project. No analytics SDK or cloud database is used. Favourites and opt-in recent tool links are saved in browser storage only.
+- A free account is required to use the tools; the public home page, tool descriptions, and help remain readable without sign-in. Accounts use Firebase Authentication (email/password and Google), on the existing Spark project. No analytics SDK or cloud database is used. Avatar style, favourites and opt-in recent tool links are saved in browser storage only.
 
 ## Account integration
 
-Visit `/account` (or `/account?mode=register`). Firebase project `smarttools-hub-a5355` must have Email/Password and Google enabled and `smarttools-hub-e6q.pages.dev` in Authentication authorized domains. The Firebase web SDK is loaded from Google's CDN at the pinned version. Google uses popup sign-in; users may need to permit popups. Account pages are noindex and do not have ad scripts. Verify real email delivery and Google sign-in with a test account after deployment. The public web configuration is not an Admin credential; never commit service account credentials.
+Visit `/account` (or `/account?mode=register`). The tool interface is gated by the Firebase session on every tool page; this is a client-side access requirement for browser-only utilities, not a server-side authorization boundary. No private resources are protected by the gate. Firebase project `smarttools-hub-a5355` must have Email/Password and Google enabled and `smarttools-hub-e6q.pages.dev` in Authentication authorized domains. The Firebase web SDK is loaded from Google's CDN at the pinned version. Google uses popup sign-in; users may need to permit popups. Account pages are noindex and do not have ad scripts. Verify real email delivery and Google sign-in with a test account after deployment. The public web configuration is not an Admin credential; never commit service account credentials.
 
 ## Development
 

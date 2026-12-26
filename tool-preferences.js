@@ -5,5 +5,8 @@ const key='smarttools.preferences.v1';
 const validList=value=>Array.isArray(value)?[...new Set(value.filter(x=>typeof x==='string'&&Object.hasOwn(catalog,x)))].slice(0,21):[];
 export function preferences(){try{const item=JSON.parse(localStorage.getItem(key)||'{}');return {favorites:validList(item.favorites),recent:validList(item.recent).slice(0,10),remember:item.remember===true}}catch{return {favorites:[],recent:[],remember:false}}}
 export function savePreferences(value){try{localStorage.setItem(key,JSON.stringify({favorites:validList(value.favorites),recent:validList(value.recent).slice(0,10),remember:value.remember===true}));return true}catch{return false}}
-const slug=location.pathname.replace(/^\//,'').replace(/\.html$/,'').replace(/\/$/,'');
-if(Object.hasOwn(catalog,slug)){const state=preferences();if(state.remember){state.recent=[slug,...state.recent.filter(x=>x!==slug)].slice(0,10);savePreferences(state)}}
+
+export function rememberVisit(slug){
+  if(!Object.hasOwn(catalog,slug))return;
+  const state=preferences();if(state.remember){state.recent=[slug,...state.recent.filter(x=>x!==slug)].slice(0,10);savePreferences(state)}
+}

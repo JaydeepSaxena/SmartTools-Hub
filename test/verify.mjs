@@ -30,6 +30,12 @@ for (const url of routes) {
   assert.ok(html.includes('<meta property="og:site_name" content="SmartTools Hub">'), file + ': site name');
   assert.ok(html.includes('<link rel="stylesheet" href="/theme.css">'), file + ': shared design');
   assert.ok(html.includes('href="/account"'), file + ': account navigation');
+  if (file !== 'index.html' && html.includes('id="grid"')) {
+    assert.ok(html.includes('id="tool-auth-gate"'), file + ': account gate');
+    assert.ok(html.includes('id="panel" hidden inert'), file + ': initially inert tool');
+    assert.ok(html.includes('src="/tool-access.js"'), file + ': access module');
+    assert.ok(!html.includes('no account required'), file + ': accurate account requirement');
+  }
   if (html.includes('id="grid"')) {
     assert.equal((html.match(/class="tile"/g) || []).length, 21, file + ': static navigation');
     const script = html.match(/<script>([\s\S]*?)<\/script>/);
@@ -47,6 +53,6 @@ assert.ok(account.includes('name="robots" content="noindex,follow"'));
 assert.ok(account.includes('src="/account.js"'));
 assert.ok(!account.includes('google-site-verification'));
 assert.ok(!sitemap.includes('/account'));
-for(const file of ['account.js','tool-preferences.js','account.css'])assert.ok(readFileSync(file,'utf8').length>100);
+for(const file of ['account.js','tool-preferences.js','account.css','tool-access.js','firebase-client.js'])assert.ok(readFileSync(file,'utf8').length>100);
 assert.ok(readFileSync('privacy.html','utf8').includes('Firebase Authentication'));
-console.log('Optional account navigation, assets and privacy disclosure verified.');
+console.log('Required account access, navigation, assets and privacy disclosure verified.');

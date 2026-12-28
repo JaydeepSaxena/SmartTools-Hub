@@ -71,15 +71,15 @@ try {
   // Prevent the headless print dialog while preserving actual print-preview DOM.
   await ctx.addInitScript(()=>{window.print=()=>{window.__printInvoked=true;};const open=window.open;window.open=function(...args){const w=open.apply(window,args);if(w)w.print=()=>{w.__printInvoked=true;};return w;};});
   const p=await ctx.newPage();p.setDefaultTimeout(12000);
-  await p.goto(base);
-  await p.locator('#welcome-member').waitFor({state:'visible'});
+  await p.goto(base+'/tools');
+  await p.locator('#workspace').waitFor({state:'visible'});
   assert.equal(await p.locator('.tile').count(),21);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'desktop homepage must not overflow');
   const sitemapResponse = await p.request.get(base+'/sitemap.xml',{maxRedirects:0});
   assert.equal(sitemapResponse.status(),200);
   assert.match(sitemapResponse.headers()['content-type'], /application\/xml/);
   const publicRoutes = [...(await sitemapResponse.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]).pathname);
-  assert.equal(publicRoutes.length,26);
+  assert.equal(publicRoutes.length,5);
   for(const route of publicRoutes){
     const response = await p.request.get(base+route,{maxRedirects:0});
     assert.equal(response.status(),200,route+' should serve without a redirect');
@@ -118,8 +118,11 @@ try {
   }
   const staticContext=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});
   const staticPage=await staticContext.newPage();
-  await staticPage.goto(base);
-  await checkIcons(staticPage,21);
+  await staticPage.goto(base+'/tools');
+  assert.ok(!(await staticPage.locator('#workspace').isVisible()));
+  assert.ok(!(await staticPage.locator('.tile').first().isVisible()));
+  await staticPage.goto(base+'/word-counter');
+  assert.ok(!(await staticPage.locator('#member-tool-main').isVisible()));
   await staticContext.close();
   await p.locator('button[data-category="pdf"]').click();
   assert.equal(await p.locator('.tile').count(),6);
@@ -145,7 +148,7 @@ try {
   const docs=[{name:'first.pdf',mimeType:'application/pdf',buffer:data},{name:'second.pdf',mimeType:'application/pdf',buffer:data}];
   const doc=await Packer.toBuffer(new Document({sections:[{children:[new Paragraph('Alignment check'),new Paragraph('Example Word content')]}]}));
   async function go(slug){
-    await p.goto(base);
+    await p.goto(base+'/tools');
     await p.locator('a.tile[href="/'+slug+'"]').click();
     await p.waitForURL(base+'/'+slug);
     await p.locator('#panel').waitFor({state:'visible'});
@@ -221,9 +224,9 @@ try {
     try{await fn();passed++;console.log('PASS '+name);}
     catch(e){failures.push(name);console.error('FAIL '+name+' — '+e.message);}
   }
-  await p.goto(base);await p.locator('#search').fill('Word to PDF');assert.equal(await p.locator('.tile').count(),1);
+  await p.goto(base+'/tools');await p.locator('#search').fill('Word to PDF');assert.equal(await p.locator('.tile').count(),1);
   await checkIcons(p,1);
-  await p.setViewportSize({width:375,height:812});await p.goto(base);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.setViewportSize({width:375,height:812});await p.goto(base+'/tools');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   console.log('Browser results: '+passed+'/21, navigation/search/mobile check complete.');
   assert.deepEqual(failures,[]);
 
@@ -237,7 +240,7 @@ try {
   await w.locator('#welcome-form').waitFor({state:'visible'});
   await w.waitForFunction(()=>!document.querySelector('#welcome-fields').disabled);
   assert.ok(await w.locator('h1').isVisible());
-  assert.ok(await w.locator('.tile').first().isVisible(),'Public tool descriptions remain visible');
+  assert.equal(await w.locator('.tile').count(),0,'Registration has no tool catalogue');
   assert.equal(w.url(),base+'/','Guest homepage must not redirect');
   assert.equal(await w.locator('#welcome-login').getAttribute('href'),'/account?mode=login');
   assert.ok(await w.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile homepage must not overflow');
@@ -252,17 +255,26 @@ try {
   assert.match(await w.locator('#welcome-status').innerText(),/Passwords do not match/);
   await w.locator('#welcome-confirm').fill('test-password-123');
   await w.locator('#welcome-submit').click();
-  await w.waitForURL(base+'/account');
-  await w.locator('#member-account').waitFor({state:'visible'});
-  await w.getByText('Hello, First Visitor',{exact:true}).waitFor();
-  assert.match(await w.locator('#account-notice').innerText(),/Account created/);
-  await w.goto(base);await w.locator('#welcome-member').waitFor({state:'visible'});
-  assert.ok(!(await w.locator('#welcome-form').isVisible()));
-  await w.locator('#welcome-member a[href="/account"]').click();await w.locator('#logout').click();
-  await w.locator('#guest-account').waitFor({state:'visible'});
+  await w.waitForURL(base+'/tools');
+  await w.locator('#workspace').waitFor({state:'visible'});
+  await w.getByText('Welcome, First Visitor.',{exact:true}).waitFor();
+  assert.match(await w.locator('#workspace-notice').innerText(),/Account created/);
+  assert.equal(await w.locator('.tile:visible').count(),21);
+  await w.goto(base);await w.waitForURL(base+'/tools');
+  await w.locator('#workspace').waitFor({state:'visible'});
+  await w.locator('#workspace-logout').click();await w.waitForURL(base+'/');
+  await w.locator('#welcome-form').waitFor({state:'visible'});
+  assert.equal(await w.locator('.tile').count(),0);
   await w.goto(base);await w.waitForFunction(()=>!document.querySelector('#welcome-fields').disabled);
-  await w.locator('#welcome-google').click();await w.waitForURL(base+'/account');
-  await w.getByText('Hello, Google Test',{exact:true}).waitFor();
+  await w.locator('#welcome-google').click();await w.waitForURL(base+'/tools');
+  await w.getByText('Welcome, Google Test.',{exact:true}).waitFor();
+  await w.locator('#workspace-logout').click();await w.waitForURL(base+'/');
+  await w.goto(base+'/tools');await w.waitForURL(base+'/account?mode=login&next=tools');
+  await w.locator('#login-form').waitFor({state:'visible'});
+  await w.locator('#login-email').fill('first@example.test');
+  await w.locator('#login-password').fill('test-password-123');
+  await w.locator('#login-submit').click();await w.waitForURL(base+'/tools');
+  await w.locator('#workspace').waitFor({state:'visible'});
   await welcomeCtx.close();
   console.log('PASS first-run homepage registration, existing-user login, email and Google flows, member dashboard, public content and mobile layout (mock Firebase).');
 
@@ -271,21 +283,19 @@ try {
   const a=await authCtx.newPage();a.setDefaultTimeout(12000);
   const guest=await authCtx.newPage();
   // The main search was filtered just before this test: retrieve the full catalogue.
-  await p.goto(base);
+  await p.goto(base+'/tools');
   const allRoutes=await p.locator('.tile').evaluateAll(tiles=>tiles.map(t=>t.getAttribute('href').slice(1)));
   assert.equal(allRoutes.length,21);
   assert.ok(allRoutes.every(slug=>/^[a-z0-9-]+$/.test(slug)), 'canonical rendered tile destinations');
+  await guest.goto(base+'/tools');await guest.waitForURL(base+'/account?mode=login&next=tools');
+  await guest.locator('#login-form').waitFor({state:'visible'});
+  assert.equal(await guest.locator('.tile').count(),0);
   for(const slug of allRoutes){
     await guest.goto(base+'/'+slug);
-    await checkIcons(guest,21);
-    assert.ok(await guest.locator('#tool-auth-gate').isVisible(),slug+' locked');
-    assert.ok(!(await guest.locator('#panel').isVisible()),slug+' panel hidden');
-    assert.equal(await guest.locator('#panel').getAttribute('inert'),'');
-    await guest.locator('#gate-login').waitFor();
-    await guest.waitForFunction(slug=>document.querySelector('#gate-login').getAttribute('href').includes('next='+slug),slug);
+    await guest.waitForURL(base+'/account?mode=login&next='+slug);
+    await guest.locator('#login-form').waitFor({state:'visible'});
+    assert.equal(await guest.locator('#panel').count(),0,slug+' redirects to login');
   }
-  await guest.goto(base+'/word-counter');await guest.locator('#gate-register').click();
-  await guest.waitForURL(base+'/account?mode=register&next=word-counter');
   await guest.close();
   await a.goto(base+'/account?mode=register&next=word-counter');
   await a.locator('#register-form').waitFor({state:'visible'});
@@ -298,10 +308,12 @@ try {
   assert.match(await a.locator('#account-notice').innerText(),/Passwords do not match/);
   await a.locator('#register-confirm').fill('test-password-123');
   await a.locator('#register-submit').click();
+  await a.waitForURL(base+'/word-counter');
+  await a.locator('#panel').waitFor({state:'visible'});
+  await a.goto(base+'/account');
   await a.locator('#member-account').waitFor({state:'visible'});
   await a.getByText('Account created.',{exact:false}).waitFor();
   assert.match(await a.locator('#member-title').innerText(),/Test Member/);
-  assert.equal(await a.locator('#return-tool').getAttribute('href'),'/word-counter');
   assert.equal(await a.locator('#avatar-initials').innerText(),'TM');
   await a.locator('[data-avatar-choice="ocean"]').click();
   assert.equal(await a.locator('#member-avatar').getAttribute('data-color'),'ocean');
@@ -326,7 +338,7 @@ try {
   await a.getByText('Hello, Updated Name',{exact:true}).waitFor();
   await a.locator('#logout').click();
   await a.locator('#guest-account').waitFor({state:'visible'});
-  await toolPage.locator('#tool-auth-gate').waitFor({state:'visible'});assert.ok(!(await toolPage.locator('#panel').isVisible()));await toolPage.close();
+  await toolPage.waitForURL(base+'/account?mode=login&next=word-counter');assert.equal(await toolPage.locator('#panel').count(),0);await toolPage.close();
   await a.locator('#login-tab').click();
   await a.locator('#login-email').fill('member@example.test');
   await a.locator('#reset-password').click();
@@ -336,19 +348,30 @@ try {
   await a.getByText('Sign-in failed.',{exact:false}).waitFor();
   await a.locator('#login-password').fill('test-password-123');
   await a.locator('#login-submit').click();
-  await a.locator('#member-account').waitFor({state:'visible'});
+  await a.waitForURL(base+'/tools');
+  await a.locator('#workspace').waitFor({state:'visible'});
+  await a.goto(base+'/account');await a.locator('#member-account').waitFor({state:'visible'});
   await a.locator('#logout').click();
   await a.locator('#guest-account').waitFor({state:'visible'});
   await a.locator('#google-signin').click();
-  await a.getByText('Hello, Google Test',{exact:true}).waitFor();
+  await a.waitForURL(base+'/tools');await a.locator('#workspace').waitFor({state:'visible'});
+  await a.goto(base+'/account');await a.getByText('Hello, Google Test',{exact:true}).waitFor();
   await a.locator('.delete-account summary').click();
   a.once('dialog',d=>d.accept());
   await a.locator('#delete-account').click();
   await a.getByText('Your account was deleted.',{exact:true}).waitFor();
   await authCtx.close();
+  const anonCtx=await browser.newContext();
+  await routeFirebase(anonCtx);
+  await anonCtx.addInitScript(()=>localStorage.setItem('mock.firebase.user',JSON.stringify({uid:'anon',isAnonymous:true})));
+  const anon=await anonCtx.newPage();await anon.goto(base+'/tools');
+  await anon.waitForURL(base+'/account?mode=login&next=tools');
+  await anon.locator('#login-form').waitFor({state:'visible'});
+  assert.equal(await anon.locator('.tile').count(),0);
+  await anonCtx.close();
   const offline=await browser.newContext();
   await offline.route('https://www.gstatic.com/**',route=>route.abort());
-  const off=await offline.newPage();await off.goto(base);await off.locator('#welcome-status').filter({hasText:'Unable to connect'}).waitFor();assert.ok(await off.locator('.tile').first().isVisible());await off.goto(base+'/word-counter');await off.locator('#gate-title').filter({hasText:'Unable to verify your session'}).waitFor();assert.ok(!(await off.locator('#panel').isVisible()));await offline.close();
+  const off=await offline.newPage();await off.goto(base);await off.locator('#welcome-status').filter({hasText:'Unable to connect'}).waitFor();assert.equal(await off.locator('.tile').count(),0);await off.goto(base+'/tools');await off.locator('#workspace-status').filter({hasText:'Unable to connect'}).waitFor();assert.ok(!(await off.locator('#workspace').isVisible()));await off.goto(base+'/word-counter');await off.locator('#gate-title').filter({hasText:'Unable to verify your session'}).waitFor();assert.ok(!(await off.locator('#panel').isVisible()));await offline.close();
   console.log('PASS account UI: signup, validation, verification, profile, favourites, opt-in history, reset, sign-in and sign-out, Google flow and deletion (mock Firebase).');
 
 }finally{

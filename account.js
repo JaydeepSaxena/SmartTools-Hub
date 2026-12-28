@@ -7,6 +7,9 @@ const notice=(message='',error=false)=>{const box=$('account-notice');box.textCo
 function mode(register){$('login-form').hidden=register;$('register-form').hidden=!register;$('login-tab').setAttribute('aria-pressed',String(!register));$('register-tab').setAttribute('aria-pressed',String(register));$('account-title').textContent=register?'Create your account':'Welcome back';$('account-subtitle').textContent=register?'Register free with your email or Google.':'Sign in to access your tools and dashboard.';notice()}
 const nextSlug=new URLSearchParams(location.search).get('next');
 const nextTool=Object.hasOwn(catalog,nextSlug)?nextSlug:null;
+const authDestination=nextTool?'/'+nextTool:'/tools';
+const explicitEntry=nextSlug==='tools'||!!nextTool||new URLSearchParams(location.search).has('mode');
+function enterWorkspace(message){try{sessionStorage.setItem('smarttools.welcome.notice',message)}catch{}location.replace(authDestination)}
 const returnLink=$('return-tool');
 if(nextTool){returnLink.href='/'+nextTool;returnLink.textContent='Open '+catalog[nextTool];$('requested-tool').textContent='Sign in to use '+catalog[nextTool]+'.';$('requested-tool').hidden=false}
 const avatarColors=['indigo','ocean','mint','rose','sunset','slate'];
@@ -44,7 +47,7 @@ function renderUser(user){
 }
 function setBusy(value){busy=value;document.querySelectorAll('.account-card button').forEach(button=>button.disabled=value)}
 async function action(fn){if(!auth||busy)return;setBusy(true);notice();try{await fn()}catch(e){notice(errorMessage(e),true)}finally{setBusy(false)}}
-function requireUser(){const user=auth.currentUser;if(!user)throw Error('Not signed in');return user}
+function requireUser(){const user=auth.currentUser;if(!user||user.isAnonymous)throw Error('Not signed in');return user}
 function renderPreferences(){
   const state=preferences();$('history-enabled').checked=state.remember;$('favorite-count').textContent=state.favorites.length;$('recent-count').textContent=state.recent.length;
   for(const [id,items] of [['favorite-list',state.favorites],['history-list',state.recent]]){
@@ -62,11 +65,11 @@ $('favorite-form').addEventListener('submit',e=>{e.preventDefault();if(!auth?.cu
 $('history-enabled').addEventListener('change',()=>{if(!auth?.currentUser)return;const state=preferences();state.remember=$('history-enabled').checked;persist(state)});
 $('clear-history').addEventListener('click',()=>{if(!auth?.currentUser)return;const state=preferences();state.recent=[];persist(state)});
 $('login-tab').onclick=()=>mode(false);$('register-tab').onclick=()=>mode(true);
-$('login-form').addEventListener('submit',e=>{e.preventDefault();const email=$('login-email').value.trim(),password=$('login-password').value;action(async()=>{await api.signInWithEmailAndPassword(auth,email,password);notice('Signed in successfully.')})});
+$('login-form').addEventListener('submit',e=>{e.preventDefault();const email=$('login-email').value.trim(),password=$('login-password').value;action(async()=>{await api.signInWithEmailAndPassword(auth,email,password);enterWorkspace('Signed in successfully.')})});
 $('register-form').addEventListener('submit',e=>{e.preventDefault();const name=$('register-name').value.trim(),email=$('register-email').value.trim(),password=$('register-password').value;
   if(!name){notice('Enter a display name.',true);return}if(password!==$('register-confirm').value){notice('Passwords do not match.',true);return}
-  action(async()=>{const detail=await registerMember(auth,api,{email,password,name});renderUser(auth.currentUser);notice(detail)})});
-$('google-signin').onclick=()=>action(async()=>{await signInGoogle(auth,api);notice('Signed in successfully.')});
+  action(async()=>{const detail=await registerMember(auth,api,{email,password,name});enterWorkspace(detail)})});
+$('google-signin').onclick=()=>action(async()=>{await signInGoogle(auth,api);enterWorkspace('Signed in successfully.')});
 $('reset-password').onclick=()=>{const field=$('login-email');if(!field.value||!field.checkValidity()){notice('Enter your email address first, then choose Forgot password.',true);field.focus();return}const email=field.value.trim();action(async()=>{try{await api.sendPasswordResetEmail(auth,email)}catch(e){if(e?.code!=='auth/user-not-found')throw e}notice('If an account exists for that email, a password reset message will be sent. Check your inbox.')})};
 $('resend-verification').onclick=()=>action(async()=>{const user=requireUser();if(!user.emailVerified)await api.sendEmailVerification(user);notice('Verification email sent. Check your inbox.')});
 $('refresh-verification').onclick=()=>action(async()=>{const user=requireUser();await api.reload(user);await user.getIdToken(true);renderUser(user);notice(user.emailVerified?'Your email is verified.':'Not verified yet. Open the link in your inbox, then refresh.')});
@@ -76,5 +79,5 @@ $('delete-account').onclick=()=>{if(!auth?.currentUser||!confirm('Permanently de
 mode(new URLSearchParams(location.search).get('mode')==='register');
 try{
   ({auth,api}=await connectFirebase());
-  api.onAuthStateChanged(auth,user=>{$('loading-account').hidden=true;renderUser(user);if(user){try{const message=sessionStorage.getItem('smarttools.welcome.notice');sessionStorage.removeItem('smarttools.welcome.notice');if(message)notice(message)}catch{}}},()=>{$('loading-account').hidden=true;notice('Could not check your sign-in status. Try refreshing.',true)});
+  api.onAuthStateChanged(auth,user=>{$('loading-account').hidden=true;if(user?.isAnonymous)user=null;if(user&&explicitEntry&&!busy){location.replace(authDestination);return}renderUser(user);if(user){try{const message=sessionStorage.getItem('smarttools.welcome.notice');sessionStorage.removeItem('smarttools.welcome.notice');if(message)notice(message)}catch{}}},()=>{$('loading-account').hidden=true;notice('Could not check your sign-in status. Try refreshing.',true)});
 }catch{$('loading-account').hidden=true;notice('Could not load Firebase Authentication. Refresh the page and check your connection.',true)}

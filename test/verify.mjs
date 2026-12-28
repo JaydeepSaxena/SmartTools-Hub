@@ -32,6 +32,20 @@ assert.ok(headers.includes('Referrer-Policy: strict-origin-when-cross-origin'), 
 assert.ok(headers.includes('X-Content-Type-Options: nosniff'));
 const allowedPaths = new Set(routes.map(url => new URL(url).pathname));
 allowedPaths.add('/account');
+// Each canonical tool route maps to one distinct, local sprite cell, including static navigation.
+const theme = readFileSync('theme.css','utf8');
+const sprite = readFileSync('tool-icons.png');
+assert.equal(sprite.readUInt32BE(0), 0x89504e47);
+assert.equal(sprite.readUInt32BE(16), 1092);
+assert.equal(sprite.readUInt32BE(20), 468);
+assert.match(theme, /background-image:url\("\/tool-icons\.png"\)/);
+assert.match(theme, /background-size:700% 300%/);
+const tileRoutes = [...home.matchAll(/class="tile" href="([^"]+)"/g)].map(m => m[1]);
+assert.equal(tileRoutes.length,21);
+const iconRules = [...theme.matchAll(/\.tile\[href="([^"]+)"\]\{[^}]*--icon-x:([\d.]+%);--icon-y:([\d.]+%)\}/g)];
+assert.equal(iconRules.length,21);
+assert.deepEqual(new Set(iconRules.map(m=>m[1])),new Set(tileRoutes));
+assert.equal(new Set(iconRules.map(m=>m[2]+' '+m[3])).size,21,'Every tool has a distinct sprite cell');
 const titles = new Set(), descriptions = new Set();
 for (const url of routes) {
   assert.ok(url.startsWith(base) && !url.endsWith('.html'));
@@ -65,6 +79,7 @@ for (const url of routes) {
   }
   if (html.includes('id="grid"')) {
     assert.equal((html.match(/class="tile"/g) || []).length, 21, file + ': static navigation');
+    assert.deepEqual(new Set([...html.matchAll(/class="tile" href="([^"]+)"/g)].map(m=>m[1])),new Set(tileRoutes),file+': icons cover every static card');
     const script = html.match(/<script>([\s\S]*?)<\/script>/);
     assert.ok(script, file + ': script');
     assert.ok(script[1].includes("b.href='/'+toolPaths[i]"), file + ': canonical dynamic navigation');
@@ -86,6 +101,7 @@ assert.ok(home.includes('<h1>SmartTools Hub:'), 'Visible homepage brand');
 const publicFiles = readdirSync('.').filter(file => file.endsWith('.html') && !['404.html','account.html'].includes(file));
 assert.deepEqual(new Set(publicFiles),new Set(routes.map(url => url === base ? 'index.html' : url.slice(base.length)+'.html')), 'All public pages must be listed');
 console.log('Canonical navigation, unique SEO metadata, public routes and sitemap parity verified.');
+console.log('21 distinct icon mappings and local icon sprite verified.');
 for(const file of ['account.js','tool-preferences.js','account.css','tool-access.js','firebase-client.js'])assert.ok(readFileSync(file,'utf8').length>100);
 assert.ok(readFileSync('privacy.html','utf8').includes('Firebase Authentication'));
 console.log('Required account access, navigation, assets and privacy disclosure verified.');

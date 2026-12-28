@@ -1,11 +1,11 @@
 import {connectFirebase} from '/firebase-client.js';
 import {catalog,rememberVisit} from '/tool-preferences.js';
 const panel=document.getElementById('panel'),gate=document.getElementById('tool-auth-gate'),main=document.getElementById('member-tool-main');
-const slug=location.pathname.replace(/^\//,'').replace(/\.html$/,'').replace(/\/$/,'');
+const slug=location.pathname.replace(/^\/use\//,'').replace(/\/$/,'').replace(/\.html$/,'');
 if(panel&&gate&&main&&Object.hasOwn(catalog,slug)){
   const next=encodeURIComponent(slug);
   document.getElementById('gate-register').href='/account?mode=register&next='+next;
-  document.getElementById('gate-login').href='/account?next='+next;
+  document.getElementById('gate-login').href='/account?mode=login&next='+next;
   const message=document.getElementById('gate-message'),title=document.getElementById('gate-title');
   let activeUser=null;
   function lock(error=false){

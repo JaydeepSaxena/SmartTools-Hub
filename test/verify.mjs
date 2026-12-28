@@ -17,7 +17,7 @@ assert.equal(icon.readUInt32BE(16), 96);
 assert.equal(icon.readUInt32BE(20), 96);
 const sitemap = readFileSync('sitemap.xml', 'utf8');
 const routes = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
-assert.equal(routes.length, 5);
+assert.equal(routes.length, 26);
 assert.equal(new Set(routes).size, routes.length);
 const textRoutes = readFileSync('sitemap.txt','utf8').trim().split(/\r?\n/);
 assert.deepEqual(textRoutes, routes, 'XML and text sitemaps must agree');
@@ -51,6 +51,12 @@ assert.equal(new Set(iconRules.map(m=>m[2]+' '+m[3])).size,21,'Every tool has a 
 const titles = new Set(), descriptions = new Set();
 for(const path of tileRoutes) allowedPaths.add(path);
 const privateRoutes = [...tileRoutes, '/tools'].map(path=>new URL(path,base).href);
+const guideRoutes = tileRoutes.map(path=>path.replace(/^\/use\//,'/'));
+for(const route of guideRoutes)assert.ok(routes.includes(new URL(route,base).href),'Public guide in sitemap: '+route);
+assert.ok(!routes.some(url=>new URL(url).pathname.startsWith('/use/')));
+const help=readFileSync('help.html','utf8');
+assert.ok(help.includes('id="tool-guides"'));
+for(const route of guideRoutes)assert.ok(help.includes('href="'+route+'"'),'Guide discoverable from help: '+route);
 for (const url of [...routes,...privateRoutes]) {
   assert.ok(url.startsWith(base) && !url.endsWith('.html'));
   const file = url === base ? 'index.html' : url.slice(base.length) + '.html';
@@ -75,6 +81,13 @@ for (const url of [...routes,...privateRoutes]) {
   assert.ok(html.includes('<meta property="og:site_name" content="SmartTools Hub">'), file + ': site name');
   assert.ok(html.includes('<link rel="stylesheet" href="/theme.css">'), file + ': shared design');
   assert.ok(html.includes('href="/account"')||html.includes('href="/account?mode=login"'), file + ': account navigation');
+  if(guideRoutes.includes(new URL(url).pathname)){
+    const slug=new URL(url).pathname;
+    assert.ok(html.includes('id="public-tool-guide"'));
+    assert.ok(html.includes('id="open-tool" href="/use'+slug+'"'));
+    assert.ok(!html.includes('id="panel"')&&!html.includes('id="grid"')&&!html.includes('src="/tool-access.js"')&&!html.includes('firebase-client.js'), file + ': informational only');
+    assert.ok((html.match(/class="guide"/g)||[]).length>=2,file+': specific guidance');
+  }
   if (file !== 'tools.html' && html.includes('id="grid"')) {
     assert.ok(html.includes('id="member-tool-main" hidden inert'), file + ': private workspace');
     assert.ok(html.includes('id="tool-auth-gate"'), file + ': account gate');
@@ -87,14 +100,14 @@ for (const url of [...routes,...privateRoutes]) {
     assert.deepEqual(new Set([...html.matchAll(/class="tile" href="([^"]+)"/g)].map(m=>m[1])),new Set(tileRoutes),file+': icons cover every static card');
     const script = html.match(/<script>([\s\S]*?)<\/script>/);
     assert.ok(script, file + ': script');
-    assert.ok(script[1].includes("b.href='/'+toolPaths[i]"), file + ': canonical dynamic navigation');
+    assert.ok(script[1].includes("b.href='/use/'+toolPaths[i]"), file + ': canonical dynamic navigation');
     new Script(script[1]);
   }
 }
 new Script(readFileSync('qr.js','utf8'));
 assert.ok(readFileSync('QR-LICENSE.txt','utf8').includes('MIT'));
 assert.ok(!readFileSync('404.html','utf8').includes('index,follow'));
-console.log('5 public and 22 private canonical routes, 21 tool links per tool page, sitemap, robots, branding, verification and JavaScript syntax verified.');
+console.log('26 public and 22 private canonical routes, 21 tool links per tool page, sitemap, robots, branding, verification and JavaScript syntax verified.');
 
 const account = readFileSync('account.html','utf8');
 assert.ok(account.includes('name="robots" content="noindex,follow"'));
@@ -102,6 +115,8 @@ assert.ok(account.includes('src="/account.js"'));
 assert.ok(!account.includes('google-site-verification'));
 assert.ok(!sitemap.includes('/account'));
 assert.ok(!sitemap.includes('/404'));
+assert.ok(!sitemap.includes('/use/'));
+assert.ok(home.includes('href="/help#tool-guides"'),'Public guide discovery from registration page');
 assert.ok(home.includes('<h1>SmartTools Hub:'), 'Visible homepage brand');
 assert.ok(home.includes('id="welcome-form"'), 'First landing includes actual signup form');
 assert.ok(home.includes('id="welcome-login" href="/account?mode=login"'), 'Existing users can go to login directly');
@@ -116,7 +131,7 @@ assert.ok(readFileSync('account.js','utf8').includes("from '/auth-actions.js'"))
 assert.ok(readFileSync('welcome.js','utf8').includes("from '/auth-actions.js'"));
 assert.ok(!readFileSync('welcome.js','utf8').includes("location.assign('/account?mode=register')"),'No automatic homepage redirection');
 console.log('Separate registration and protected tool workspace verified.');
-const publicFiles = readdirSync('.').filter(file => file.endsWith('.html') && !['404.html','account.html','tools.html',...tileRoutes.map(path=>path.slice(1)+'.html')].includes(file));
+const publicFiles = readdirSync('.').filter(file => file.endsWith('.html') && !['404.html','account.html','tools.html'].includes(file));
 assert.deepEqual(new Set(publicFiles),new Set(routes.map(url => url === base ? 'index.html' : url.slice(base.length)+'.html')), 'All public pages must be listed');
 console.log('Canonical navigation, unique SEO metadata, public routes and sitemap parity verified.');
 console.log('21 distinct icon mappings and local icon sprite verified.');

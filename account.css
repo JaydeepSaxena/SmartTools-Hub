@@ -40,3 +40,30 @@
 .is-member .dashboard-tools{gap:20px}.dashboard-card h2{display:flex;align-items:center;gap:10px;font-size:20px}.section-icon{font-size:16px;display:inline-grid;place-items:center;width:33px;height:33px;border-radius:10px;background:#fff1cf;color:#90620b}.recent-icon{background:#e7ebff;color:#4f52d1}.dashboard-card p{font-size:13px;line-height:1.5}.requested-tool{background:#eef0ff;padding:10px 12px;border-radius:9px;font-size:13px;font-weight:700;color:#4349b8}
 @keyframes profileEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:760px){.account-main.is-member{padding-top:16px;gap:16px}.profile-banner{padding:24px 20px 20px;border-radius:21px}.profile-identity{gap:15px}.profile-avatar{width:78px;height:78px;border-width:3px;border-radius:25px;font-size:29px}.profile-identity-copy{min-width:135px}.profile-banner-actions{width:100%;margin-top:3px}.profile-banner-actions a,.profile-banner-actions button{flex:1;padding:11px}.profile-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:21px;padding-top:14px}.profile-stats div{padding:10px}.profile-stats strong{font-size:22px}.profile-settings-grid{grid-template-columns:1fr;gap:14px}.profile-settings-card,.dashboard-card{padding:19px}.profile-section-heading{margin-top:22px}.profile-section-heading h2{font-size:20px}.profile-section-heading p{font-size:12px}.is-member .dashboard-tools{gap:14px}}
+
+/* Matching workspace design for signup, sign-in and the signed-in dashboard. */
+.account-main{max-width:1170px;gap:22px;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);align-items:stretch}
+.account-hero{min-height:490px;padding:42px;background:linear-gradient(135deg,#10293a,#15483f 72%,#175950);border-radius:24px;box-shadow:0 16px 40px #103a3420;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.account-hero h1{font-size:clamp(36px,4.4vw,58px);letter-spacing:-.055em;color:#b1f4d7}
+.account-hero p{color:#d8eee5}.account-benefits{color:#b8e6d1;border-top:1px solid #ffffff2d;padding-top:20px;width:100%}.account-orb{border-color:#9aeace3e;box-shadow:0 0 0 32px #9aeace11,0 0 0 64px #9aeace09}
+.account-card,.dashboard-card,.profile-settings-card{border-color:var(--border);border-radius:22px;box-shadow:var(--shadow)}
+.account-card label{color:#36544f}.account-card input{border:1px solid #d0e0db;border-radius:10px;color:var(--ink)}
+.auth-tabs{background:#edf5f1}.auth-tabs button{color:#536f65}.auth-tabs button[aria-pressed=true]{background:#fff;color:#14665e;box-shadow:0 2px 10px #24564412}
+.account-secondary,.google-button{background:white;border:1px solid #cfdfd9;color:#14665e}
+.google-button{color:#263d39}
+.account-text-button,.account-link-button,.dashboard-list button,.profile-section-heading a{color:#14665e}
+.account-link-button,.requested-tool{background:#e6f4ee;color:#14665e}
+.account-notice{background:#e8f7f0;border:1px solid #cfe9df;color:#175b49}
+.profile-banner{background:linear-gradient(120deg,#10293a 0%,#174d44 65%,#1b6657 100%);border-radius:24px}
+.profile-cover{background:radial-gradient(ellipse at 84% 8%,#9bebc646,transparent 45%),radial-gradient(ellipse at 5% 95%,#3ccda026,transparent 42%)}
+.profile-identity-copy .profile-kicker,.profile-identity-copy #member-email,.profile-stats span{color:#cbe9dd}
+.profile-avatar{border-radius:28px}
+.profile-primary{color:#103e34;background:#a1efcd}.profile-primary:hover{color:#103e34;background:#c1f6df}
+.profile-logout{color:#fff;background:#ffffff17}
+.profile-settings-card h3,.dashboard-card h2{color:#173c35}
+.profile-settings-card p,.profile-section-heading p{color:#5a756c}
+.profile-stats div{border-radius:10px}
+.avatar-choices button[aria-pressed=true]{outline-color:#1c846f}
+.recent-icon{background:#dff4eb;color:#14665e}
+.dashboard-list li{background:#f0f7f3}.history-toggle input{accent-color:#14665e}
+@media(max-width:760px){.account-main{grid-template-columns:1fr;gap:14px}.account-hero{min-height:0;padding:25px;order:2}.account-card{order:1}.account-hero h1{font-size:35px;margin:15px 0 8px}.account-benefits{padding-top:12px}.is-member .dashboard-tools{order:3}.profile-banner{padding:24px 20px}}

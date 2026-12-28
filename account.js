@@ -1,25 +1,9 @@
 import {catalog,preferences,savePreferences} from '/tool-preferences.js';
 const $=id=>document.getElementById(id);
 import {connectFirebase} from '/firebase-client.js';
+import {errorMessage,registerMember,signInGoogle} from '/auth-actions.js';
 let auth,api,busy=false;
 const notice=(message='',error=false)=>{const box=$('account-notice');box.textContent=message;box.hidden=!message;box.dataset.error=String(error)};
-const errorMessage=e=>{
-  switch(e?.code){
-    case 'auth/invalid-credential':case 'auth/wrong-password':case 'auth/user-not-found':return 'Sign-in failed. Check your email and password, or request a password reset.';
-    case 'auth/email-already-in-use':return 'Could not create an account. Try signing in or resetting your password.';
-    case 'auth/weak-password':case 'auth/password-does-not-meet-requirements':return 'Choose a stronger password.';
-    case 'auth/invalid-email':return 'Enter a valid email address.';
-    case 'auth/too-many-requests':return 'Too many requests. Please wait and try again later.';
-    case 'auth/popup-blocked':return 'Your browser blocked Google sign-in. Allow pop-ups for this site or use email and password.';
-    case 'auth/popup-closed-by-user':case 'auth/cancelled-popup-request':return 'Google sign-in was cancelled. Try again when ready.';
-    case 'auth/unauthorized-domain':return 'This website has not been authorized for sign-in. Please report this via Help.';
-    case 'auth/operation-not-allowed':return 'This sign-in method is not currently enabled.';
-    case 'auth/account-exists-with-different-credential':return 'An account already uses that email. Sign in with the original method.';
-    case 'auth/network-request-failed':return 'Connection failed. Check your internet connection and retry.';
-    case 'auth/requires-recent-login':return 'For security, sign out and sign back in before trying this action.';
-    default:return 'The account action could not be completed. Please try again.';
-  }
-};
 function mode(register){$('login-form').hidden=register;$('register-form').hidden=!register;$('login-tab').setAttribute('aria-pressed',String(!register));$('register-tab').setAttribute('aria-pressed',String(register));$('account-title').textContent=register?'Create your account':'Welcome back';$('account-subtitle').textContent=register?'Register free with your email or Google.':'Sign in to access your tools and dashboard.';notice()}
 const nextSlug=new URLSearchParams(location.search).get('next');
 const nextTool=Object.hasOwn(catalog,nextSlug)?nextSlug:null;
@@ -81,11 +65,8 @@ $('login-tab').onclick=()=>mode(false);$('register-tab').onclick=()=>mode(true);
 $('login-form').addEventListener('submit',e=>{e.preventDefault();const email=$('login-email').value.trim(),password=$('login-password').value;action(async()=>{await api.signInWithEmailAndPassword(auth,email,password);notice('Signed in successfully.')})});
 $('register-form').addEventListener('submit',e=>{e.preventDefault();const name=$('register-name').value.trim(),email=$('register-email').value.trim(),password=$('register-password').value;
   if(!name){notice('Enter a display name.',true);return}if(password!==$('register-confirm').value){notice('Passwords do not match.',true);return}
-  action(async()=>{const result=await api.createUserWithEmailAndPassword(auth,email,password);let detail='Account created.';
-  try{await api.updateProfile(result.user,{displayName:name})}catch{detail+=' You can set your name from the dashboard.'}
-  try{await api.sendEmailVerification(result.user);detail+=' Check your inbox to verify your email.'}catch{detail+=' Verification email could not be sent. You can resend it from your dashboard.'}
-  renderUser(auth.currentUser);notice(detail)})});
-$('google-signin').onclick=()=>action(async()=>{const provider=new api.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await api.signInWithPopup(auth,provider);notice('Signed in successfully.')});
+  action(async()=>{const detail=await registerMember(auth,api,{email,password,name});renderUser(auth.currentUser);notice(detail)})});
+$('google-signin').onclick=()=>action(async()=>{await signInGoogle(auth,api);notice('Signed in successfully.')});
 $('reset-password').onclick=()=>{const field=$('login-email');if(!field.value||!field.checkValidity()){notice('Enter your email address first, then choose Forgot password.',true);field.focus();return}const email=field.value.trim();action(async()=>{try{await api.sendPasswordResetEmail(auth,email)}catch(e){if(e?.code!=='auth/user-not-found')throw e}notice('If an account exists for that email, a password reset message will be sent. Check your inbox.')})};
 $('resend-verification').onclick=()=>action(async()=>{const user=requireUser();if(!user.emailVerified)await api.sendEmailVerification(user);notice('Verification email sent. Check your inbox.')});
 $('refresh-verification').onclick=()=>action(async()=>{const user=requireUser();await api.reload(user);await user.getIdToken(true);renderUser(user);notice(user.emailVerified?'Your email is verified.':'Not verified yet. Open the link in your inbox, then refresh.')});
@@ -95,5 +76,5 @@ $('delete-account').onclick=()=>{if(!auth?.currentUser||!confirm('Permanently de
 mode(new URLSearchParams(location.search).get('mode')==='register');
 try{
   ({auth,api}=await connectFirebase());
-  api.onAuthStateChanged(auth,user=>{$('loading-account').hidden=true;renderUser(user)},()=>{$('loading-account').hidden=true;notice('Could not check your sign-in status. Try refreshing.',true)});
+  api.onAuthStateChanged(auth,user=>{$('loading-account').hidden=true;renderUser(user);if(user){try{const message=sessionStorage.getItem('smarttools.welcome.notice');sessionStorage.removeItem('smarttools.welcome.notice');if(message)notice(message)}catch{}}},()=>{$('loading-account').hidden=true;notice('Could not check your sign-in status. Try refreshing.',true)});
 }catch{$('loading-account').hidden=true;notice('Could not load Firebase Authentication. Refresh the page and check your connection.',true)}

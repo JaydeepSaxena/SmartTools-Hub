@@ -9,12 +9,12 @@ function notice(message='',error=false){
 function showSession(user){
   const signedIn=!!user&&!user.isAnonymous;
   root.dataset.member=String(signedIn);guest.hidden=signedIn;member.hidden=!signedIn;
-  if(signedIn)form.reset();
+  if(signedIn){form.reset();if(!busy)location.replace('/tools')}
   if(!busy)fields.disabled=false;
 }
 function dashboard(message){
   try{sessionStorage.setItem('smarttools.welcome.notice',message)}catch{}
-  location.assign('/account');
+  location.replace('/tools');
 }
 async function action(fn){
   if(!auth||!api||busy)return;
@@ -35,5 +35,5 @@ try{
     fields.disabled=true;notice('Unable to verify your session. Refresh or use the account page.',true)
   });
 }catch{
-  fields.disabled=true;notice('Unable to connect to authentication. Refresh or use the sign-in page. Public tool information is still available.',true)
+  fields.disabled=true;notice('Unable to connect to authentication. Refresh or use the sign-in page.',true)
 }

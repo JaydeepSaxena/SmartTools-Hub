@@ -17,7 +17,7 @@ assert.equal(icon.readUInt32BE(16), 96);
 assert.equal(icon.readUInt32BE(20), 96);
 const sitemap = readFileSync('sitemap.xml', 'utf8');
 const routes = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
-assert.equal(routes.length, 26);
+assert.equal(routes.length, 5);
 assert.equal(new Set(routes).size, routes.length);
 const textRoutes = readFileSync('sitemap.txt','utf8').trim().split(/\r?\n/);
 assert.deepEqual(textRoutes, routes, 'XML and text sitemaps must agree');
@@ -32,6 +32,8 @@ assert.ok(headers.includes('Referrer-Policy: strict-origin-when-cross-origin'), 
 assert.ok(headers.includes('X-Content-Type-Options: nosniff'));
 const allowedPaths = new Set(routes.map(url => new URL(url).pathname));
 allowedPaths.add('/account');
+allowedPaths.add('/tools');
+const workspace = readFileSync('tools.html','utf8');
 // Each canonical tool route maps to one distinct, local sprite cell, including static navigation.
 const theme = readFileSync('theme.css','utf8');
 const sprite = readFileSync('tool-icons.png');
@@ -40,14 +42,16 @@ assert.equal(sprite.readUInt32BE(16), 1092);
 assert.equal(sprite.readUInt32BE(20), 468);
 assert.match(theme, /background-image:url\("\/tool-icons\.png"\)/);
 assert.match(theme, /background-size:700% 300%/);
-const tileRoutes = [...home.matchAll(/class="tile" href="([^"]+)"/g)].map(m => m[1]);
+const tileRoutes = [...workspace.matchAll(/class="tile" href="([^"]+)"/g)].map(m => m[1]);
 assert.equal(tileRoutes.length,21);
 const iconRules = [...theme.matchAll(/\.tile\[href="([^"]+)"\]\{[^}]*--icon-x:([\d.]+%);--icon-y:([\d.]+%)\}/g)];
 assert.equal(iconRules.length,21);
 assert.deepEqual(new Set(iconRules.map(m=>m[1])),new Set(tileRoutes));
 assert.equal(new Set(iconRules.map(m=>m[2]+' '+m[3])).size,21,'Every tool has a distinct sprite cell');
 const titles = new Set(), descriptions = new Set();
-for (const url of routes) {
+for(const path of tileRoutes) allowedPaths.add(path);
+const privateRoutes = [...tileRoutes, '/tools'].map(path=>new URL(path,base).href);
+for (const url of [...routes,...privateRoutes]) {
   assert.ok(url.startsWith(base) && !url.endsWith('.html'));
   const file = url === base ? 'index.html' : url.slice(base.length) + '.html';
   const html = readFileSync(file,'utf8');
@@ -58,7 +62,7 @@ for (const url of routes) {
   assert.ok(title && !titles.has(title), file + ': distinct title');
   assert.ok(desc && !descriptions.has(desc), file + ': distinct description');
   titles.add(title); descriptions.add(desc);
-  assert.ok(!/<meta\b[^>]*name="robots"[^>]*content="[^"]*noindex/i.test(head), file + ': indexable');
+  assert.equal(/<meta\b[^>]*name="robots"[^>]*content="[^"]*noindex/i.test(head),privateRoutes.includes(url),file + ': index only public pages');
   assert.equal((head.match(/rel="canonical"/g)||[]).length, 1, file + ': one canonical link');
   assert.ok(!/\bhref="[^"]*\.html(?:[?#"])/i.test(html), file + ': no redirecting HTML links');
   for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/gi)) {
@@ -70,8 +74,9 @@ for (const url of routes) {
   assert.ok(html.includes('<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">'), file + ': favicon');
   assert.ok(html.includes('<meta property="og:site_name" content="SmartTools Hub">'), file + ': site name');
   assert.ok(html.includes('<link rel="stylesheet" href="/theme.css">'), file + ': shared design');
-  assert.ok(html.includes('href="/account"'), file + ': account navigation');
-  if (file !== 'index.html' && html.includes('id="grid"')) {
+  assert.ok(html.includes('href="/account"')||html.includes('href="/account?mode=login"'), file + ': account navigation');
+  if (file !== 'tools.html' && html.includes('id="grid"')) {
+    assert.ok(html.includes('id="member-tool-main" hidden inert'), file + ': private workspace');
     assert.ok(html.includes('id="tool-auth-gate"'), file + ': account gate');
     assert.ok(html.includes('id="panel" hidden inert'), file + ': initially inert tool');
     assert.ok(html.includes('src="/tool-access.js"'), file + ': access module');
@@ -89,7 +94,7 @@ for (const url of routes) {
 new Script(readFileSync('qr.js','utf8'));
 assert.ok(readFileSync('QR-LICENSE.txt','utf8').includes('MIT'));
 assert.ok(!readFileSync('404.html','utf8').includes('index,follow'));
-console.log('26 canonical routes, 21 tool links per tool page, sitemap, robots, branding, verification and JavaScript syntax verified.');
+console.log('5 public and 22 private canonical routes, 21 tool links per tool page, sitemap, robots, branding, verification and JavaScript syntax verified.');
 
 const account = readFileSync('account.html','utf8');
 assert.ok(account.includes('name="robots" content="noindex,follow"'));
@@ -102,13 +107,16 @@ assert.ok(home.includes('id="welcome-form"'), 'First landing includes actual sig
 assert.ok(home.includes('id="welcome-login" href="/account?mode=login"'), 'Existing users can go to login directly');
 assert.ok(home.includes('id="welcome-fields" disabled'), 'Signup cannot submit before authentication initializes');
 assert.ok(home.includes('src="/welcome.js"'), 'Landing authentication controller');
-assert.ok(home.includes('href="#tools"'), 'Public tool catalogue remains available without login');
+assert.ok(!home.includes('class="tile"')&&!home.includes('id="grid"')&&!home.includes('id="search"'),'Registration contains no tool catalogue');
+assert.ok(workspace.includes('id="workspace" hidden inert')&&workspace.includes('src="/workspace.js"'));
+assert.ok(!workspace.includes('id="welcome-form"'));
+assert.ok(readFileSync('workspace.js','utf8').includes("location.replace(activeUser?'/':'/account?mode=login&next=tools')"));
 for(const file of ['welcome.js','auth-actions.js'])assert.ok(readFileSync(file,'utf8').length>100);
 assert.ok(readFileSync('account.js','utf8').includes("from '/auth-actions.js'"));
 assert.ok(readFileSync('welcome.js','utf8').includes("from '/auth-actions.js'"));
 assert.ok(!readFileSync('welcome.js','utf8').includes("location.assign('/account?mode=register')"),'No automatic homepage redirection');
-console.log('First-visit registration, direct sign-in and public content verified.');
-const publicFiles = readdirSync('.').filter(file => file.endsWith('.html') && !['404.html','account.html'].includes(file));
+console.log('Separate registration and protected tool workspace verified.');
+const publicFiles = readdirSync('.').filter(file => file.endsWith('.html') && !['404.html','account.html','tools.html',...tileRoutes.map(path=>path.slice(1)+'.html')].includes(file));
 assert.deepEqual(new Set(publicFiles),new Set(routes.map(url => url === base ? 'index.html' : url.slice(base.length)+'.html')), 'All public pages must be listed');
 console.log('Canonical navigation, unique SEO metadata, public routes and sitemap parity verified.');
 console.log('21 distinct icon mappings and local icon sprite verified.');

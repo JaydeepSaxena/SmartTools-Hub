@@ -30,6 +30,8 @@ Run `node test/verify.mjs` to verify the website structure and browser JavaScrip
 
 ## Search visibility and launch checklist
 
+The **Live SEO health** GitHub Actions workflow runs weekly and can also be started manually after deployment. It checks HTTP status, MIME types, both sitemaps, robots, favicon, canonical URLs, public noindex directives and homepage verification. It reports site-side errors only; Google Search Console remains the authority for indexing. It makes read-only requests and does not submit indexing requests or use paid services.
+
 - After a deployment, open the public homepage, robots.txt, and both sitemap URLs; verify HTTP success and content types. Search Console may take time to process submissions. Do not repeatedly submit unchanged sitemaps or indexing requests; a valid live test does not guarantee indexing.
 - Keep public descriptions and guides visible to signed-out visitors. Account, workspace, /use/ interactive tools and error pages are excluded from indexing. Public registration, guide and help content remains eligible.
 - Review Search Console for sitemap fetch failures, canonical selection, coverage, and manual actions. Keep website name and favicon signals consistent; Google chooses how results appear.

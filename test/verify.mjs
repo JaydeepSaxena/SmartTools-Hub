@@ -117,6 +117,7 @@ assert.ok(!sitemap.includes('/account'));
 assert.ok(!sitemap.includes('/404'));
 assert.ok(!sitemap.includes('/use/'));
 assert.ok(home.includes('href="/help#tool-guides"'),'Public guide discovery from registration page');
+for (const slug of ['compress-pdf','image-resizer','word-to-pdf-aligner','word-counter','json-formatter']) assert.ok(home.includes('href="/'+slug+'"'),'Direct crawlable homepage guide: '+slug);
 assert.ok(home.includes('<h1>SmartTools Hub:'), 'Visible homepage brand');
 assert.ok(home.includes('id="welcome-form"'), 'First landing includes actual signup form');
 assert.ok(home.includes('id="welcome-login" href="/account?mode=login"'), 'Existing users can go to login directly');

@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Sitemap: https://smarttools-hub-e6q.pages.dev/sitemap.xml
+Sitemap: https://smarttools-hub-e6q.pages.dev/sitemap.txt

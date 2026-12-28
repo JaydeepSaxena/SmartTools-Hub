@@ -73,6 +73,20 @@ try {
   const p=await ctx.newPage();p.setDefaultTimeout(12000);
   await p.goto(base);
   assert.equal(await p.locator('.tile').count(),21);
+  const sitemapResponse = await p.request.get(base+'/sitemap.xml',{maxRedirects:0});
+  assert.equal(sitemapResponse.status(),200);
+  assert.match(sitemapResponse.headers()['content-type'], /application\/xml/);
+  const publicRoutes = [...(await sitemapResponse.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]).pathname);
+  assert.equal(publicRoutes.length,26);
+  for(const route of publicRoutes){
+    const response = await p.request.get(base+route,{maxRedirects:0});
+    assert.equal(response.status(),200,route+' should serve without a redirect');
+    assert.match(response.headers()['content-type'],/text\/html/,route);
+  }
+  const txtResponse = await p.request.get(base+'/sitemap.txt',{maxRedirects:0});
+  assert.equal(txtResponse.status(),200);
+  assert.match(txtResponse.headers()['content-type'],/text\/plain/);
+  assert.deepEqual((await txtResponse.text()).trim().split(/\r?\n/).map(url=>new URL(url).pathname),publicRoutes);
   const css = await p.request.get(base+'/theme.css');
   assert.equal(css.status(),200);
   assert.match(css.headers()['content-type'], /text\/css/);
@@ -99,7 +113,7 @@ try {
   const doc=await Packer.toBuffer(new Document({sections:[{children:[new Paragraph('Alignment check'),new Paragraph('Example Word content')]}]}));
   async function go(slug){
     await p.goto(base);
-    await p.locator('a.tile[href="'+slug+'.html"]').click();
+    await p.locator('a.tile[href="/'+slug+'"]').click();
     await p.waitForURL(base+'/'+slug);
     await p.locator('#panel').waitFor({state:'visible'});
   }
@@ -187,8 +201,9 @@ try {
   const guest=await authCtx.newPage();
   // The main search was filtered just before this test: retrieve the full catalogue.
   await p.goto(base);
-  const allRoutes=await p.locator('.tile').evaluateAll(tiles=>tiles.map(t=>t.getAttribute('href').replace(/\.html$/,'')));
+  const allRoutes=await p.locator('.tile').evaluateAll(tiles=>tiles.map(t=>t.getAttribute('href').slice(1)));
   assert.equal(allRoutes.length,21);
+  assert.ok(allRoutes.every(slug=>/^[a-z0-9-]+$/.test(slug)), 'canonical rendered tile destinations');
   for(const slug of allRoutes){
     await guest.goto(base+'/'+slug);
     assert.ok(await guest.locator('#tool-auth-gate').isVisible(),slug+' locked');

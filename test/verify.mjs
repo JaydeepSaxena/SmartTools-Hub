@@ -19,12 +19,39 @@ const sitemap = readFileSync('sitemap.xml', 'utf8');
 const routes = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
 assert.equal(routes.length, 26);
 assert.equal(new Set(routes).size, routes.length);
-assert.ok(readFileSync('robots.txt','utf8').includes(base + 'sitemap.xml'));
+const textRoutes = readFileSync('sitemap.txt','utf8').trim().split(/\r?\n/);
+assert.deepEqual(textRoutes, routes, 'XML and text sitemaps must agree');
+const robots = readFileSync('robots.txt','utf8');
+for (const path of ['sitemap.xml','sitemap.txt']) assert.ok(robots.includes('Sitemap: '+base+path));
+assert.ok(!/^Disallow:\s*\/\s*$/m.test(robots), 'Public site must remain crawlable');
+const headers = readFileSync('_headers','utf8');
+assert.match(headers, /^\/sitemap\.xml\r?\n\s+Content-Type: application\/xml; charset=utf-8$/m);
+assert.match(headers, /^\/sitemap\.txt\r?\n\s+Content-Type: text\/plain; charset=utf-8$/m);
+assert.match(headers, /^\/robots\.txt\r?\n\s+Content-Type: text\/plain; charset=utf-8$/m);
+assert.ok(headers.includes('Referrer-Policy: strict-origin-when-cross-origin'), 'Preserve origin referrers for Firebase browser key');
+assert.ok(headers.includes('X-Content-Type-Options: nosniff'));
+const allowedPaths = new Set(routes.map(url => new URL(url).pathname));
+allowedPaths.add('/account');
+const titles = new Set(), descriptions = new Set();
 for (const url of routes) {
   assert.ok(url.startsWith(base) && !url.endsWith('.html'));
   const file = url === base ? 'index.html' : url.slice(base.length) + '.html';
   const html = readFileSync(file,'utf8');
   assert.ok(html.includes('<link rel="canonical" href="' + url + '">'), file + ': canonical URL');
+  const head = html.split('</head>')[0];
+  const title = head.match(/<title>([^<]+)<\/title>/)?.[1];
+  const desc = head.match(/<meta name="description" content="([^"]+)"/)?.[1];
+  assert.ok(title && !titles.has(title), file + ': distinct title');
+  assert.ok(desc && !descriptions.has(desc), file + ': distinct description');
+  titles.add(title); descriptions.add(desc);
+  assert.ok(!/<meta\b[^>]*name="robots"[^>]*content="[^"]*noindex/i.test(head), file + ': indexable');
+  assert.equal((head.match(/rel="canonical"/g)||[]).length, 1, file + ': one canonical link');
+  assert.ok(!/\bhref="[^"]*\.html(?:[?#"])/i.test(html), file + ': no redirecting HTML links');
+  for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/gi)) {
+    const destination = new URL(href, url);
+    if (destination.origin !== new URL(base).origin) continue;
+    assert.ok(allowedPaths.has(destination.pathname), file + ': invalid internal link ' + href);
+  }
   assert.ok(html.split('</head>')[0].includes(adMeta), file + ': AdSense verification');
   assert.ok(html.includes('<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">'), file + ': favicon');
   assert.ok(html.includes('<meta property="og:site_name" content="SmartTools Hub">'), file + ': site name');
@@ -40,6 +67,7 @@ for (const url of routes) {
     assert.equal((html.match(/class="tile"/g) || []).length, 21, file + ': static navigation');
     const script = html.match(/<script>([\s\S]*?)<\/script>/);
     assert.ok(script, file + ': script');
+    assert.ok(script[1].includes("b.href='/'+toolPaths[i]"), file + ': canonical dynamic navigation');
     new Script(script[1]);
   }
 }
@@ -53,6 +81,11 @@ assert.ok(account.includes('name="robots" content="noindex,follow"'));
 assert.ok(account.includes('src="/account.js"'));
 assert.ok(!account.includes('google-site-verification'));
 assert.ok(!sitemap.includes('/account'));
+assert.ok(!sitemap.includes('/404'));
+assert.ok(home.includes('<h1>SmartTools Hub:'), 'Visible homepage brand');
+const publicFiles = readdirSync('.').filter(file => file.endsWith('.html') && !['404.html','account.html'].includes(file));
+assert.deepEqual(new Set(publicFiles),new Set(routes.map(url => url === base ? 'index.html' : url.slice(base.length)+'.html')), 'All public pages must be listed');
+console.log('Canonical navigation, unique SEO metadata, public routes and sitemap parity verified.');
 for(const file of ['account.js','tool-preferences.js','account.css','tool-access.js','firebase-client.js'])assert.ok(readFileSync(file,'utf8').length>100);
 assert.ok(readFileSync('privacy.html','utf8').includes('Firebase Authentication'));
 console.log('Required account access, navigation, assets and privacy disclosure verified.');

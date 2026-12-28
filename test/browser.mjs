@@ -90,8 +90,38 @@ try {
   const css = await p.request.get(base+'/theme.css');
   assert.equal(css.status(),200);
   assert.match(css.headers()['content-type'], /text\/css/);
+  // The icon is decorative, local and keyed by href, not its position in the grid.
+  const iconAsset = await p.request.get(base+'/tool-icons.png');
+  assert.equal(iconAsset.status(),200);
+  assert.equal(iconAsset.headers()['content-type'],'image/png');
+  const iconBytes=await iconAsset.body();
+  assert.equal(iconBytes.readUInt32BE(16),1092);
+  assert.equal(iconBytes.readUInt32BE(20),468);
+  const readIcons=page=>page.locator('.tile').evaluateAll(cards=>cards.map(card=>{
+    const style=getComputedStyle(card,'::before');
+    return {href:card.getAttribute('href'),position:style.backgroundPosition,image:style.backgroundImage,content:style.content};
+  }));
+  const fullIcons=await readIcons(p);
+  const expectedIcons=new Map(fullIcons.map(icon=>[icon.href,icon.position]));
+  assert.equal(expectedIcons.size,21);
+  assert.equal(new Set(expectedIcons.values()).size,21);
+  assert.ok(fullIcons.every(icon=>icon.image.includes('/tool-icons.png')&&icon.content==='""'));
+  async function checkIcons(page,expectedCount){
+    const icons=await readIcons(page);
+    assert.equal(icons.length,expectedCount);
+    for(const icon of icons) {
+      assert.equal(icon.position,expectedIcons.get(icon.href),icon.href+' icon must remain stable');
+      assert.ok(icon.image.includes('/tool-icons.png'));
+    }
+  }
+  const staticContext=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});
+  const staticPage=await staticContext.newPage();
+  await staticPage.goto(base);
+  await checkIcons(staticPage,21);
+  await staticContext.close();
   await p.locator('button[data-category="pdf"]').click();
   assert.equal(await p.locator('.tile').count(),6);
+  await checkIcons(p,6);
   assert.equal(await p.locator('button[data-category="pdf"]').getAttribute('aria-pressed'),'true');
   await p.locator('#search').fill('no matching tool xyz');
   assert.equal(await p.locator('.tile').count(),0);
@@ -99,6 +129,7 @@ try {
   await p.locator('#search').fill('');
   await p.locator('button[data-category="all"]').click();
   assert.equal(await p.locator('.tile').count(),21);
+  await checkIcons(p,21);
 
   assert.equal(await p.locator('meta[property="og:site_name"]').getAttribute('content'),'SmartTools Hub');
   const favicon = await p.request.get(base+'/favicon.png');
@@ -189,6 +220,7 @@ try {
     catch(e){failures.push(name);console.error('FAIL '+name+' — '+e.message);}
   }
   await p.goto(base);await p.locator('#search').fill('Word to PDF');assert.equal(await p.locator('.tile').count(),1);
+  await checkIcons(p,1);
   await p.setViewportSize({width:375,height:812});await p.goto(base);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   console.log('Browser results: '+passed+'/21, navigation/search/mobile check complete.');
   assert.deepEqual(failures,[]);
@@ -206,6 +238,7 @@ try {
   assert.ok(allRoutes.every(slug=>/^[a-z0-9-]+$/.test(slug)), 'canonical rendered tile destinations');
   for(const slug of allRoutes){
     await guest.goto(base+'/'+slug);
+    await checkIcons(guest,21);
     assert.ok(await guest.locator('#tool-auth-gate').isVisible(),slug+' locked');
     assert.ok(!(await guest.locator('#panel').isVisible()),slug+' panel hidden');
     assert.equal(await guest.locator('#panel').getAttribute('inert'),'');

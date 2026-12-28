@@ -72,7 +72,9 @@ try {
   await ctx.addInitScript(()=>{window.print=()=>{window.__printInvoked=true;};const open=window.open;window.open=function(...args){const w=open.apply(window,args);if(w)w.print=()=>{w.__printInvoked=true;};return w;};});
   const p=await ctx.newPage();p.setDefaultTimeout(12000);
   await p.goto(base);
+  await p.locator('#welcome-member').waitFor({state:'visible'});
   assert.equal(await p.locator('.tile').count(),21);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'desktop homepage must not overflow');
   const sitemapResponse = await p.request.get(base+'/sitemap.xml',{maxRedirects:0});
   assert.equal(sitemapResponse.status(),200);
   assert.match(sitemapResponse.headers()['content-type'], /application\/xml/);
@@ -227,6 +229,43 @@ try {
 
   // Exercise account UI against a controlled Firebase SDK double. No real accounts,
   // passwords or email messages are created by the CI job.
+  // First-run homepage registration uses the same auth operations as /account.
+  const welcomeCtx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  await routeFirebase(welcomeCtx);
+  const w=await welcomeCtx.newPage();w.setDefaultTimeout(12000);
+  await w.goto(base);
+  await w.locator('#welcome-form').waitFor({state:'visible'});
+  await w.waitForFunction(()=>!document.querySelector('#welcome-fields').disabled);
+  assert.ok(await w.locator('h1').isVisible());
+  assert.ok(await w.locator('.tile').first().isVisible(),'Public tool descriptions remain visible');
+  assert.equal(w.url(),base+'/','Guest homepage must not redirect');
+  assert.equal(await w.locator('#welcome-login').getAttribute('href'),'/account?mode=login');
+  assert.ok(await w.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile homepage must not overflow');
+  await w.locator('#welcome-login').click();await w.waitForURL(base+'/account?mode=login');
+  await w.locator('#login-form').waitFor({state:'visible'});
+  await w.goto(base);await w.waitForFunction(()=>!document.querySelector('#welcome-fields').disabled);
+  await w.locator('#welcome-name').fill('First Visitor');
+  await w.locator('#welcome-email').fill('first@example.test');
+  await w.locator('#welcome-password').fill('test-password-123');
+  await w.locator('#welcome-confirm').fill('other-password-123');
+  await w.locator('#welcome-submit').click();
+  assert.match(await w.locator('#welcome-status').innerText(),/Passwords do not match/);
+  await w.locator('#welcome-confirm').fill('test-password-123');
+  await w.locator('#welcome-submit').click();
+  await w.waitForURL(base+'/account');
+  await w.locator('#member-account').waitFor({state:'visible'});
+  await w.getByText('Hello, First Visitor',{exact:true}).waitFor();
+  assert.match(await w.locator('#account-notice').innerText(),/Account created/);
+  await w.goto(base);await w.locator('#welcome-member').waitFor({state:'visible'});
+  assert.ok(!(await w.locator('#welcome-form').isVisible()));
+  await w.locator('#welcome-member a[href="/account"]').click();await w.locator('#logout').click();
+  await w.locator('#guest-account').waitFor({state:'visible'});
+  await w.goto(base);await w.waitForFunction(()=>!document.querySelector('#welcome-fields').disabled);
+  await w.locator('#welcome-google').click();await w.waitForURL(base+'/account');
+  await w.getByText('Hello, Google Test',{exact:true}).waitFor();
+  await welcomeCtx.close();
+  console.log('PASS first-run homepage registration, existing-user login, email and Google flows, member dashboard, public content and mobile layout (mock Firebase).');
+
   const authCtx=await browser.newContext({viewport:{width:375,height:812}});
   await routeFirebase(authCtx);
   const a=await authCtx.newPage();a.setDefaultTimeout(12000);
@@ -309,7 +348,7 @@ try {
   await authCtx.close();
   const offline=await browser.newContext();
   await offline.route('https://www.gstatic.com/**',route=>route.abort());
-  const off=await offline.newPage();await off.goto(base+'/word-counter');await off.locator('#gate-title').filter({hasText:'Unable to verify your session'}).waitFor();assert.ok(!(await off.locator('#panel').isVisible()));await offline.close();
+  const off=await offline.newPage();await off.goto(base);await off.locator('#welcome-status').filter({hasText:'Unable to connect'}).waitFor();assert.ok(await off.locator('.tile').first().isVisible());await off.goto(base+'/word-counter');await off.locator('#gate-title').filter({hasText:'Unable to verify your session'}).waitFor();assert.ok(!(await off.locator('#panel').isVisible()));await offline.close();
   console.log('PASS account UI: signup, validation, verification, profile, favourites, opt-in history, reset, sign-in and sign-out, Google flow and deletion (mock Firebase).');
 
 }finally{

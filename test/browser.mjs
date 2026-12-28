@@ -79,7 +79,7 @@ try {
   assert.equal(sitemapResponse.status(),200);
   assert.match(sitemapResponse.headers()['content-type'], /application\/xml/);
   const publicRoutes = [...(await sitemapResponse.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]).pathname);
-  assert.equal(publicRoutes.length,5);
+  assert.equal(publicRoutes.length,26);
   for(const route of publicRoutes){
     const response = await p.request.get(base+route,{maxRedirects:0});
     assert.equal(response.status(),200,route+' should serve without a redirect');
@@ -122,6 +122,10 @@ try {
   assert.ok(!(await staticPage.locator('#workspace').isVisible()));
   assert.ok(!(await staticPage.locator('.tile').first().isVisible()));
   await staticPage.goto(base+'/word-counter');
+  assert.ok(await staticPage.locator('#public-tool-guide').isVisible());
+  assert.equal(await staticPage.locator('#panel').count(),0);
+  await staticPage.locator('#open-tool').click();
+  await staticPage.waitForURL(base+'/use/word-counter');
   assert.ok(!(await staticPage.locator('#member-tool-main').isVisible()));
   await staticContext.close();
   await p.locator('button[data-category="pdf"]').click();
@@ -149,8 +153,8 @@ try {
   const doc=await Packer.toBuffer(new Document({sections:[{children:[new Paragraph('Alignment check'),new Paragraph('Example Word content')]}]}));
   async function go(slug){
     await p.goto(base+'/tools');
-    await p.locator('a.tile[href="/'+slug+'"]').click();
-    await p.waitForURL(base+'/'+slug);
+    await p.locator('a.tile[href="/use/'+slug+'"]').click();
+    await p.waitForURL(base+'/use/'+slug);
     await p.locator('#panel').waitFor({state:'visible'});
   }
   async function textCase(slug, value, expected, mode){
@@ -284,7 +288,7 @@ try {
   const guest=await authCtx.newPage();
   // The main search was filtered just before this test: retrieve the full catalogue.
   await p.goto(base+'/tools');
-  const allRoutes=await p.locator('.tile').evaluateAll(tiles=>tiles.map(t=>t.getAttribute('href').slice(1)));
+  const allRoutes=await p.locator('.tile').evaluateAll(tiles=>tiles.map(t=>t.getAttribute('href').replace(/^\/use\//,'')));
   assert.equal(allRoutes.length,21);
   assert.ok(allRoutes.every(slug=>/^[a-z0-9-]+$/.test(slug)), 'canonical rendered tile destinations');
   await guest.goto(base+'/tools');await guest.waitForURL(base+'/account?mode=login&next=tools');
@@ -292,10 +296,17 @@ try {
   assert.equal(await guest.locator('.tile').count(),0);
   for(const slug of allRoutes){
     await guest.goto(base+'/'+slug);
+    await guest.locator('#public-tool-guide').waitFor({state:'visible'});
+    assert.equal(guest.url(),base+'/'+slug,slug+' public guide stays accessible');
+    assert.equal(await guest.locator('#panel').count(),0,slug+' contains no tool controls');
+    assert.ok(await guest.locator('#open-tool').isVisible());
+    assert.equal(await guest.locator('#open-tool').getAttribute('href'),'/use/'+slug);
+    await guest.locator('#open-tool').click();
     await guest.waitForURL(base+'/account?mode=login&next='+slug);
     await guest.locator('#login-form').waitFor({state:'visible'});
     assert.equal(await guest.locator('#panel').count(),0,slug+' redirects to login');
   }
+  console.log('PASS 21 publicly readable guides and protected interactive tool routes.');
   await guest.close();
   await a.goto(base+'/account?mode=register&next=word-counter');
   await a.locator('#register-form').waitFor({state:'visible'});
@@ -308,7 +319,7 @@ try {
   assert.match(await a.locator('#account-notice').innerText(),/Passwords do not match/);
   await a.locator('#register-confirm').fill('test-password-123');
   await a.locator('#register-submit').click();
-  await a.waitForURL(base+'/word-counter');
+  await a.waitForURL(base+'/use/word-counter');
   await a.locator('#panel').waitFor({state:'visible'});
   await a.goto(base+'/account');
   await a.locator('#member-account').waitFor({state:'visible'});
@@ -324,13 +335,13 @@ try {
   await a.getByText('Your email is verified.',{exact:true}).waitFor();
   await a.locator('#favorite-select').selectOption('word-counter');
   await a.locator('#favorite-form button').click();
-  assert.ok(await a.locator('#favorite-list a[href="/word-counter"]').isVisible());
+  assert.ok(await a.locator('#favorite-list a[href="/use/word-counter"]').isVisible());
   await a.locator('#history-enabled').check();
   const toolPage=await authCtx.newPage();
-  await toolPage.goto(base+'/word-counter');
+  await toolPage.goto(base+'/use/word-counter');
   await toolPage.waitForFunction(()=>JSON.parse(localStorage.getItem('smarttools.preferences.v1')).recent.includes('word-counter'));
   await toolPage.locator('#panel').waitFor({state:'visible'});
-  await a.locator('#history-list a[href="/word-counter"]').waitFor({state:'visible'});
+  await a.locator('#history-list a[href="/use/word-counter"]').waitFor({state:'visible'});
   await a.locator('#clear-history').click();
   assert.match(await a.locator('#history-list').innerText(),/No recent visits/);
   await a.locator('#profile-name').fill('Updated Name');
@@ -371,7 +382,7 @@ try {
   await anonCtx.close();
   const offline=await browser.newContext();
   await offline.route('https://www.gstatic.com/**',route=>route.abort());
-  const off=await offline.newPage();await off.goto(base);await off.locator('#welcome-status').filter({hasText:'Unable to connect'}).waitFor();assert.equal(await off.locator('.tile').count(),0);await off.goto(base+'/tools');await off.locator('#workspace-status').filter({hasText:'Unable to connect'}).waitFor();assert.ok(!(await off.locator('#workspace').isVisible()));await off.goto(base+'/word-counter');await off.locator('#gate-title').filter({hasText:'Unable to verify your session'}).waitFor();assert.ok(!(await off.locator('#panel').isVisible()));await offline.close();
+  const off=await offline.newPage();await off.goto(base);await off.locator('#welcome-status').filter({hasText:'Unable to connect'}).waitFor();assert.equal(await off.locator('.tile').count(),0);await off.goto(base+'/tools');await off.locator('#workspace-status').filter({hasText:'Unable to connect'}).waitFor();assert.ok(!(await off.locator('#workspace').isVisible()));await off.goto(base+'/word-counter');assert.ok(await off.locator('#public-tool-guide').isVisible());assert.equal(await off.locator('#panel').count(),0);await off.goto(base+'/use/word-counter');await off.locator('#gate-title').filter({hasText:'Unable to verify your session'}).waitFor();assert.ok(!(await off.locator('#panel').isVisible()));await offline.close();
   console.log('PASS account UI: signup, validation, verification, profile, favourites, opt-in history, reset, sign-in and sign-out, Google flow and deletion (mock Firebase).');
 
 }finally{

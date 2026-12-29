@@ -8,3 +8,6 @@
   Content-Type: text/plain; charset=utf-8
 /robots.txt
   Content-Type: text/plain; charset=utf-8
+
+/favicon.ico
+  Content-Type: image/x-icon

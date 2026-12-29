@@ -246,6 +246,14 @@ try {
   assert.ok(await w.locator('h1').isVisible());
   assert.equal(await w.locator('.tile').count(),0,'Registration has no tool catalogue');
   assert.equal(w.url(),base+'/','Guest homepage must not redirect');
+  assert.equal(await w.locator('#public-guides .public-guide-links a').count(),21,'Public guides accessible from root');
+  assert.ok(await w.locator('#how-it-works').isVisible(),'Public help visible to guest');
+  await w.locator('#public-guides a[href="/compress-pdf"]').click();
+  await w.waitForURL(base+'/compress-pdf');
+  assert.ok(await w.locator('#public-tool-guide').isVisible());
+  assert.equal(await w.locator('#panel').count(),0);
+  await w.goto(base); await w.waitForFunction(()=>!document.querySelector('#welcome-fields').disabled);
+
   assert.equal(await w.locator('#welcome-login').getAttribute('href'),'/account?mode=login');
   assert.ok(await w.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile homepage must not overflow');
   await w.locator('#welcome-login').click();await w.waitForURL(base+'/account?mode=login');

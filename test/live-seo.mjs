@@ -20,6 +20,7 @@ const xml = await xmlResponse.text();
 assert.match(xml,/<urlset\b[^>]*xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9"/);
 assert.match(xml,/<\/urlset>\s*$/);
 assert.deepEqual(urls(xml),expected,'Live sitemap matches the production repository');
+assert.equal(xml.match(/<loc>https:\/\/smarttools-hub-e6q.pages.dev\/<\/loc><lastmod>([^<]+)<\/lastmod>/)?.[1],localXml.match(/<loc>https:\/\/smarttools-hub-e6q.pages.dev\/<\/loc><lastmod>([^<]+)<\/lastmod>/)?.[1],'Homepage lastmod matches source');
 const txt = await (await get(base+'sitemap.txt',/^text\/plain\b/i)).text();
 assert.deepEqual(txt.trim().split(/\r?\n/),expected,'Public text and XML sitemaps agree');
 const robots = await (await get(base+'robots.txt',/^text\/plain\b/i)).text();
@@ -46,7 +47,9 @@ for (let i=0;i<expected.length;i+=4) {
         const tag=source.match(new RegExp('<meta name="'+name+'"[^>]*>'))?.[0];
         assert.ok(tag && html.includes(tag),name+' preserved');
       }
-      for(const slug of ['compress-pdf','image-resizer','word-to-pdf-aligner','word-counter','json-formatter']) assert.ok(html.includes('href="/'+slug+'"'),slug+' homepage discovery');
+      assert.ok(html.includes('id="public-guides"')&&html.includes('id="how-it-works"'),'Public homepage content available');
+      for(const guide of expected.filter(url=>!['/','/about','/privacy','/terms','/help'].includes(new URL(url).pathname))) assert.ok(html.includes('href="'+new URL(guide).pathname+'"'),guide+' homepage discovery');
+      assert.ok(!html.includes('href="/use/'),'No interactive tool links on registration page');
     }
     console.log('OK',url);
   }));

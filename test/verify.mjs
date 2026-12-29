@@ -15,6 +15,16 @@ const icon = readFileSync('favicon.png');
 assert.equal(icon.readUInt32BE(0), 0x89504e47);
 assert.equal(icon.readUInt32BE(16), 96);
 assert.equal(icon.readUInt32BE(20), 96);
+const ico = readFileSync('favicon.ico');
+assert.equal(ico.readUInt16LE(0),0);
+assert.equal(ico.readUInt16LE(2),1);
+assert.equal(ico.readUInt16LE(4),1);
+assert.equal(ico[6],96);
+assert.equal(ico[7],96);
+assert.equal(ico.readUInt32LE(14),icon.length);
+assert.equal(ico.readUInt32LE(18),22);
+assert.deepEqual(ico.subarray(22),icon,'Legacy favicon contains the exact same branded PNG');
+
 const sitemap = readFileSync('sitemap.xml', 'utf8');
 const routes = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
 assert.equal(routes.length, 26);

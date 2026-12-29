@@ -29,6 +29,9 @@ const favicon = Buffer.from(await (await get(base+'favicon.png',/^image\/png\b/i
 assert.equal(favicon.readUInt32BE(0),0x89504e47);
 assert.equal(favicon.readUInt32BE(16),96);
 assert.equal(favicon.readUInt32BE(20),96);
+const legacyIcon = Buffer.from(await (await get(base+'favicon.ico',/^image\/(x-icon|vnd\.microsoft\.icon)\b/i)).arrayBuffer());
+assert.deepEqual(legacyIcon,readFileSync('favicon.ico'),'Legacy favicon is served as the matching ICO');
+
 assert.equal(await (await get(base+'ads.txt',/^text\/plain\b/i)).text(),readFileSync('ads.txt','utf8'),'ads.txt preserved');
 for (let i=0;i<expected.length;i+=4) {
   await Promise.all(expected.slice(i,i+4).map(async url=>{

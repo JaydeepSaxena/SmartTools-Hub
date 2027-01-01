@@ -9,7 +9,7 @@ function notice(message='',error=false){
 function showSession(user){
   const signedIn=!!user&&!user.isAnonymous;
   root.dataset.member=String(signedIn);guest.hidden=signedIn;member.hidden=!signedIn;
-  if(signedIn){form.reset();if(!busy)location.replace('/tools')}
+  if(signedIn){form.reset()}
   if(!busy)fields.disabled=false;
 }
 function dashboard(message){

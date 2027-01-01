@@ -6,13 +6,13 @@
 <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/account.css"></head>
 <body class="account-page"><header class="site-header"><a class="brand" href="/"><b><img src="/favicon.png" alt="" width="34" height="34">SmartTools Hub</b></a><nav class="site-nav" aria-label="Main navigation"><a href="/tools">Tools</a><a href="/about">About</a><a href="/help">Help</a><a class="nav-primary" href="/account" aria-current="page">Account</a></nav></header>
 <main class="account-main">
-<section class="account-hero" id="account-hero"><div class="account-orb" aria-hidden="true"></div><img src="/favicon.png" alt="" width="54" height="54"><h1>Your digital workspace.</h1><p>One free account unlocks all 21 tools. Keep your favourites and get back to work faster.</p><div class="account-benefits"><span>✓ Free account</span><span>✓ 21 tools unlocked</span><span>✓ Files stay on your device</span></div><a href="/tools">Explore the tool collection →</a></section>
+<section class="account-hero" id="account-hero"><div class="account-orb" aria-hidden="true"></div><img src="/favicon.png" alt="" width="54" height="54"><h1>Your digital workspace.</h1><p>All 21 tools are available without an account. Keep your favourites and get back to work faster.</p><div class="account-benefits"><span>✓ Free account</span><span>✓ 21 free tools</span><span>✓ Files stay on your device</span></div><a href="/tools">Explore the tool collection →</a></section>
 <section class="account-card" aria-label="Account details">
 <div id="loading-account" role="status">Connecting to Firebase Authentication…</div>
 <div id="account-notice" class="account-notice" role="status" aria-live="polite" hidden></div>
 <noscript><p>JavaScript is required to sign in. Enable JavaScript to continue.</p></noscript>
 <div id="guest-account" hidden>
-<p class="requested-tool" id="requested-tool" hidden></p><h2 id="account-title">Welcome back</h2><p id="account-subtitle">Sign in to access your tools and dashboard.</p>
+<p class="requested-tool" id="requested-tool" hidden></p><h2 id="account-title">Welcome back</h2><p id="account-subtitle">Sign in to manage your profile and preferences.</p>
 <div class="auth-tabs" aria-label="Account mode"><button type="button" id="login-tab" aria-pressed="true">Sign in</button><button type="button" id="register-tab" aria-pressed="false">Create account</button></div>
 <form id="login-form" method="post">
 <label>Email address<input id="login-email" type="email" name="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"></label>
@@ -39,7 +39,7 @@
     <div class="profile-banner-actions"><a class="profile-primary" href="/tools">Explore tools <span aria-hidden="true">↗</span></a><button class="profile-logout" id="logout" type="button">Sign out</button></div>
   </div>
   <a id="return-tool" class="return-tool" hidden>Open requested tool →</a>
-  <div class="profile-stats"><div><strong>21</strong><span>Tools unlocked</span></div><div><strong id="favorite-count">0</strong><span>Favourites</span></div><div><strong id="recent-count">0</strong><span>Recent tools</span></div><div><strong>Free</strong><span>Membership</span></div></div>
+  <div class="profile-stats"><div><strong>21</strong><span>Free tools</span></div><div><strong id="favorite-count">0</strong><span>Favourites</span></div><div><strong id="recent-count">0</strong><span>Recent tools</span></div><div><strong>Free</strong><span>Membership</span></div></div>
 </section>
 <div class="profile-section-heading"><div><h2>Account settings</h2><p>Personalize your profile and manage your sign-in.</p></div><a href="#dashboard-tools">My tools ↓</a></div>
 <div class="profile-settings-grid">

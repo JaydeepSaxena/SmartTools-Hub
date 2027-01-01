@@ -24,3 +24,4 @@ https://smarttools-hub-e6q.pages.dev/text-sorter
 https://smarttools-hub-e6q.pages.dev/sha-256-hash
 https://smarttools-hub-e6q.pages.dev/csv-to-json
 https://smarttools-hub-e6q.pages.dev/word-to-pdf-aligner
+https://smarttools-hub-e6q.pages.dev/tools

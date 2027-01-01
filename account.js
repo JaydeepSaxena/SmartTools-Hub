@@ -4,14 +4,14 @@ import {connectFirebase} from '/firebase-client.js';
 import {errorMessage,registerMember,signInGoogle} from '/auth-actions.js';
 let auth,api,busy=false;
 const notice=(message='',error=false)=>{const box=$('account-notice');box.textContent=message;box.hidden=!message;box.dataset.error=String(error)};
-function mode(register){$('login-form').hidden=register;$('register-form').hidden=!register;$('login-tab').setAttribute('aria-pressed',String(!register));$('register-tab').setAttribute('aria-pressed',String(register));$('account-title').textContent=register?'Create your account':'Welcome back';$('account-subtitle').textContent=register?'Register free with your email or Google.':'Sign in to access your tools and dashboard.';notice()}
+function mode(register){$('login-form').hidden=register;$('register-form').hidden=!register;$('login-tab').setAttribute('aria-pressed',String(!register));$('register-tab').setAttribute('aria-pressed',String(register));$('account-title').textContent=register?'Create your account':'Welcome back';$('account-subtitle').textContent=register?'Register free with your email or Google.':'Sign in to manage your profile and preferences.';notice()}
 const nextSlug=new URLSearchParams(location.search).get('next');
 const nextTool=Object.hasOwn(catalog,nextSlug)?nextSlug:null;
-const authDestination=nextTool?'/use/'+nextTool:'/tools';
+const authDestination=nextTool?'/'+nextTool:'/tools';
 const explicitEntry=nextSlug==='tools'||!!nextTool||new URLSearchParams(location.search).has('mode');
 function enterWorkspace(message){try{sessionStorage.setItem('smarttools.welcome.notice',message)}catch{}location.replace(authDestination)}
 const returnLink=$('return-tool');
-if(nextTool){returnLink.href='/use/'+nextTool;returnLink.textContent='Open '+catalog[nextTool];$('requested-tool').textContent='Sign in to use '+catalog[nextTool]+'.';$('requested-tool').hidden=false}
+if(nextTool){returnLink.href='/'+nextTool;returnLink.textContent='Open '+catalog[nextTool];$('requested-tool').textContent='Sign in if you wish, or open '+catalog[nextTool]+' without an account.';$('requested-tool').hidden=false}
 const avatarColors=['indigo','ocean','mint','rose','sunset','slate'];
 const avatarKey=user=>'smarttools.avatar.v1.'+user.uid;
 const googlePhoto=user=>{try{const url=new URL(user.photoURL);return url.protocol==='https:'&&(url.hostname==='googleusercontent.com'||url.hostname.endsWith('.googleusercontent.com'))?url.href:''}catch{return ''}};
@@ -53,7 +53,7 @@ function renderPreferences(){
   for(const [id,items] of [['favorite-list',state.favorites],['history-list',state.recent]]){
     const list=$(id);list.replaceChildren();
     if(!items.length){const li=document.createElement('li');li.textContent=id==='favorite-list'?'No favourites yet.':'No recent visits.';list.append(li)}
-    for(const slug of items){const item=document.createElement('li');const link=document.createElement('a');link.href='/use/'+slug;link.textContent=catalog[slug];item.append(link);
+    for(const slug of items){const item=document.createElement('li');const link=document.createElement('a');link.href='/'+slug;link.textContent=catalog[slug];item.append(link);
       if(id==='favorite-list'){const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+catalog[slug]);remove.onclick=()=>{const next=preferences();next.favorites=next.favorites.filter(x=>x!==slug);persist(next)};item.append(remove)}list.append(item)}
   }
 }

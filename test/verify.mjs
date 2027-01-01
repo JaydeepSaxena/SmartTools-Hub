@@ -27,7 +27,7 @@ assert.deepEqual(ico.subarray(22),icon,'Legacy favicon contains the exact same b
 
 const sitemap = readFileSync('sitemap.xml', 'utf8');
 const routes = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
-assert.equal(routes.length, 26);
+assert.equal(routes.length, 27);
 assert.equal(new Set(routes).size, routes.length);
 const textRoutes = readFileSync('sitemap.txt','utf8').trim().split(/\r?\n/);
 assert.deepEqual(textRoutes, routes, 'XML and text sitemaps must agree');
@@ -60,8 +60,8 @@ assert.deepEqual(new Set(iconRules.map(m=>m[1])),new Set(tileRoutes));
 assert.equal(new Set(iconRules.map(m=>m[2]+' '+m[3])).size,21,'Every tool has a distinct sprite cell');
 const titles = new Set(), descriptions = new Set();
 for(const path of tileRoutes) allowedPaths.add(path);
-const privateRoutes = [...tileRoutes, '/tools'].map(path=>new URL(path,base).href);
-const guideRoutes = tileRoutes.map(path=>path.replace(/^\/use\//,'/'));
+const privateRoutes = [];
+const guideRoutes = tileRoutes;
 for(const route of guideRoutes)assert.ok(routes.includes(new URL(route,base).href),'Public guide in sitemap: '+route);
 assert.ok(!routes.some(url=>new URL(url).pathname.startsWith('/use/')));
 const help=readFileSync('help.html','utf8');
@@ -92,32 +92,26 @@ for (const url of [...routes,...privateRoutes]) {
   assert.ok(html.includes('<link rel="stylesheet" href="/theme.css">'), file + ': shared design');
   assert.ok(html.includes('href="/account"')||html.includes('href="/account?mode=login"'), file + ': account navigation');
   if(guideRoutes.includes(new URL(url).pathname)){
-    const slug=new URL(url).pathname;
-    assert.ok(html.includes('id="public-tool-guide"'));
-    assert.ok(html.includes('id="open-tool" href="/use'+slug+'"'));
-    assert.ok(!html.includes('id="panel"')&&!html.includes('id="grid"')&&!html.includes('src="/tool-access.js"')&&!html.includes('firebase-client.js'), file + ': informational only');
-    assert.ok((html.match(/class="guide"/g)||[]).length>=2,file+': specific guidance');
-  }
-  if (file !== 'tools.html' && html.includes('id="grid"')) {
-    assert.ok(html.includes('id="member-tool-main" hidden inert'), file + ': private workspace');
-    assert.ok(html.includes('id="tool-auth-gate"'), file + ': account gate');
-    assert.ok(html.includes('id="panel" hidden inert'), file + ': initially inert tool');
-    assert.ok(html.includes('src="/tool-access.js"'), file + ': access module');
-    assert.ok(!html.includes('no account required'), file + ': accurate account requirement');
+    assert.ok(html.includes('id="public-tool-main"'));
+    assert.ok(html.includes('id="panel"'));
+    assert.ok(!html.includes('id="tool-auth-gate"')&&!html.includes('hidden inert'));
+    assert.ok(html.includes('src="/tool-runtime.js"'));
+    assert.ok((html.match(/class="guide"/g)||[]).length>=2);
+    assert.ok(readFileSync('_redirects','utf8').includes('/use'+new URL(url).pathname+' '+new URL(url).pathname+' 301'));
   }
   if (html.includes('id="grid"')) {
     assert.equal((html.match(/class="tile"/g) || []).length, 21, file + ': static navigation');
     assert.deepEqual(new Set([...html.matchAll(/class="tile" href="([^"]+)"/g)].map(m=>m[1])),new Set(tileRoutes),file+': icons cover every static card');
-    const script = html.match(/<script>([\s\S]*?)<\/script>/);
+    const script = file==='tools.html'?html.match(/<script>([\s\S]*?)<\/script>/):[null,readFileSync('tool-runtime.js','utf8')];
     assert.ok(script, file + ': script');
-    assert.ok(script[1].includes("b.href='/use/'+toolPaths[i]"), file + ': canonical dynamic navigation');
+    assert.ok(script[1].includes("b.href='/'+toolPaths[i]"), file + ': canonical dynamic navigation');
     new Script(script[1]);
   }
 }
 new Script(readFileSync('qr.js','utf8'));
 assert.ok(readFileSync('QR-LICENSE.txt','utf8').includes('MIT'));
 assert.ok(!readFileSync('404.html','utf8').includes('index,follow'));
-console.log('26 public and 22 private canonical routes, 21 tool links per tool page, sitemap, robots, branding, verification and JavaScript syntax verified.');
+console.log('27 public canonical routes, 21 tool links per tool page, sitemap, robots, branding, verification and JavaScript syntax verified.');
 
 const account = readFileSync('account.html','utf8');
 assert.ok(account.includes('name="robots" content="noindex,follow"'));
@@ -131,25 +125,25 @@ assert.ok(home.includes('id="public-guides"') && home.includes('id="how-it-works
 for (const guide of guideRoutes) assert.ok(home.includes('href="'+guide+'"'),'Direct crawlable homepage guide: '+guide);
 assert.equal([...home.matchAll(/<ul class="public-guide-links">([\s\S]*?)<\/ul>/g)].flatMap(x=>[...x[1].matchAll(/href="([^"]+)"/g)].map(m=>m[1])).length,21);
 assert.ok(!home.includes('href="/use/'),'Homepage links to public guides, never interactive tools');
-assert.match(sitemap,/<loc>https:\/\/smarttools-hub-e6q.pages.dev\/<\/loc><lastmod>2026-12-29<\/lastmod>/,'Significant homepage update recorded');
+assert.match(sitemap,/<loc>https:\/\/smarttools-hub-e6q.pages.dev\/<\/loc><lastmod>2027-01-01<\/lastmod>/,'Significant homepage update recorded');
 assert.ok(home.includes('<h1>SmartTools Hub:'), 'Visible homepage brand');
 assert.ok(home.includes('id="welcome-form"'), 'First landing includes actual signup form');
 assert.ok(home.includes('id="welcome-login" href="/account?mode=login"'), 'Existing users can go to login directly');
 assert.ok(home.includes('id="welcome-fields" disabled'), 'Signup cannot submit before authentication initializes');
 assert.ok(home.includes('src="/welcome.js"'), 'Landing authentication controller');
 assert.ok(!home.includes('class="tile"')&&!home.includes('id="grid"')&&!home.includes('id="search"'),'Registration contains no tool catalogue');
-assert.ok(workspace.includes('id="workspace" hidden inert')&&workspace.includes('src="/workspace.js"'));
+assert.ok(workspace.includes('id="workspace"')&&workspace.includes('src="/workspace.js"')&&!workspace.includes('id="workspace-gate"'));
 assert.ok(!workspace.includes('id="welcome-form"'));
-assert.ok(readFileSync('workspace.js','utf8').includes("location.replace(activeUser?'/':'/account?mode=login&next=tools')"));
+assert.ok(!readFileSync('workspace.js','utf8').includes('location.replace'));
 for(const file of ['welcome.js','auth-actions.js'])assert.ok(readFileSync(file,'utf8').length>100);
 assert.ok(readFileSync('account.js','utf8').includes("from '/auth-actions.js'"));
 assert.ok(readFileSync('welcome.js','utf8').includes("from '/auth-actions.js'"));
 assert.ok(!readFileSync('welcome.js','utf8').includes("location.assign('/account?mode=register')"),'No automatic homepage redirection');
-console.log('Separate registration and protected tool workspace verified.');
-const publicFiles = readdirSync('.').filter(file => file.endsWith('.html') && !['404.html','account.html','tools.html'].includes(file));
+console.log('Optional registration and public workspace verified.');
+const publicFiles = readdirSync('.').filter(file => file.endsWith('.html') && !['404.html','account.html'].includes(file));
 assert.deepEqual(new Set(publicFiles),new Set(routes.map(url => url === base ? 'index.html' : url.slice(base.length)+'.html')), 'All public pages must be listed');
 console.log('Canonical navigation, unique SEO metadata, public routes and sitemap parity verified.');
 console.log('21 distinct icon mappings and local icon sprite verified.');
 for(const file of ['account.js','tool-preferences.js','account.css','tool-access.js','firebase-client.js'])assert.ok(readFileSync(file,'utf8').length>100);
 assert.ok(readFileSync('privacy.html','utf8').includes('Firebase Authentication'));
-console.log('Required account access, navigation, assets and privacy disclosure verified.');
+console.log('Optional account access, navigation, assets and privacy disclosure verified.');

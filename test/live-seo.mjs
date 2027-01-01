@@ -51,9 +51,10 @@ for (let i=0;i<expected.length;i+=4) {
         assert.ok(tag && html.includes(tag),name+' preserved');
       }
       assert.ok(html.includes('id="public-guides"')&&html.includes('id="how-it-works"'),'Public homepage content available');
-      for(const guide of expected.filter(url=>!['/','/about','/privacy','/terms','/help'].includes(new URL(url).pathname))) assert.ok(html.includes('href="'+new URL(guide).pathname+'"'),guide+' homepage discovery');
-      assert.ok(!html.includes('href="/use/'),'No interactive tool links on registration page');
+      for(const guide of expected.filter(url=>!['/','/about','/privacy','/terms','/help','/tools'].includes(new URL(url).pathname))) assert.ok(html.includes('href="'+new URL(guide).pathname+'"'),guide+' homepage discovery');
+      assert.ok(!html.includes('href="/use/'),'No legacy links on homepage');
     }
+    if(!['/','/about','/privacy','/terms','/help','/tools'].includes(new URL(url).pathname)) {assert.ok(html.includes('id="panel"')&&html.includes('src="/tool-runtime.js"')&&!html.includes('id="tool-auth-gate"'),url+' public interactive tool');const legacy=await fetch(base+'use/'+new URL(url).pathname.slice(1),{redirect:'manual'});assert.equal(legacy.status,301);assert.equal(new URL(legacy.headers.get('location'),base).href,url);}
     console.log('OK',url);
   }));
 }

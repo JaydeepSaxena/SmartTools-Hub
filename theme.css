@@ -215,3 +215,36 @@ body>footer{width:calc(100% - 48px)}
 .public-signup-link{display:inline-flex;background:#14665e;color:white;border-radius:11px;padding:12px 17px;font-weight:750;text-decoration:none;margin-top:12px}
 .public-signup-link:hover{background:#104e44}
 @media(max-width:760px){.public-section-head{flex-direction:column;gap:12px}.public-workflows,.public-faq-grid{grid-template-columns:1fr}.public-index-link{white-space:normal}}
+
+/* Public landing: real file checks and direct task links, with accounts below the content. */
+.public-home .home-stage{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:stretch}
+.public-home .home-hero{min-height:0}
+.home-quick-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.home-quick-links a{display:flex;flex-direction:column;gap:3px;padding:12px;border:1px solid #ffffff38;border-radius:10px;background:#ffffff0d;color:#fff;text-decoration:none}
+.home-quick-links a:hover{background:#ffffff23}
+.home-quick-links strong{font-size:14px;color:#e5fff3}
+.home-quick-links span{font-size:12px;color:#c6e0d9}
+.upload-check{min-width:0;background:white;border:1px solid var(--border);border-radius:var(--radius);padding:clamp(22px,3vw,34px);box-shadow:var(--shadow);scroll-margin-top:100px}
+.upload-kicker{font-size:12px;font-weight:750;color:#14665e}
+.upload-heading h2{font-size:clamp(25px,3vw,34px);line-height:1.16;letter-spacing:-.045em;color:var(--ink);margin:8px 0}
+.upload-heading p{font-size:14px;margin:8px 0 16px}
+.upload-check label{display:grid;gap:6px;margin:0;font-size:13px;font-weight:750;color:#304d4c}
+.upload-check input,.upload-check select{width:100%;min-width:0;margin:0;font:inherit;font-size:14px;padding:10px;border:1px solid #ccdcd6;border-radius:9px;background:#fff;color:var(--ink)}
+.upload-check input[type=file]{margin:6px 0 14px;background:#f4faf7}
+.upload-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.upload-check .upload-note{font-size:12px;line-height:1.5;margin:10px 0}
+.upload-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.upload-actions button{font-size:14px;font-weight:750;background:#14665e;color:white;border:1px solid #14665e;border-radius:9px;padding:10px 15px}
+.upload-actions #upload-sample{background:#fff;color:#14665e}
+.upload-actions button:disabled{opacity:.65;cursor:wait}
+#upload-results{background:#f5faf7;border:1px solid #d4e4dd;border-radius:12px;padding:14px;margin-top:12px}
+#upload-results h3{font-size:16px;margin:0}
+#upload-results p,#upload-results li{font-size:13px;overflow-wrap:anywhere}
+#upload-results ul{padding-left:19px;margin:10px 0}
+#upload-results .check-filename{font-weight:700;margin:5px 0}
+.check-pass{color:#176342}.check-fail{color:#93461a}
+.check-links{display:flex;flex-wrap:wrap;gap:10px}
+.upload-callout{padding:14px 17px;border:1px solid #c9e0d5;border-radius:12px;background:#eaf7ef;margin:15px 0;font-size:14px;color:#204d47}
+.public-home #welcome{max-width:650px;margin:28px auto}
+@media(max-width:800px){.public-home .home-stage{grid-template-columns:1fr}.public-home #welcome{order:0}.home-quick-links{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.upload-fields{grid-template-columns:1fr}.home-quick-links{grid-template-columns:1fr}}

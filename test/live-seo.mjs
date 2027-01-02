@@ -50,7 +50,8 @@ for (let i=0;i<expected.length;i+=4) {
         const tag=source.match(new RegExp('<meta name="'+name+'"[^>]*>'))?.[0];
         assert.ok(tag && html.includes(tag),name+' preserved');
       }
-      assert.ok(html.includes('id="public-guides"')&&html.includes('id="how-it-works"'),'Public homepage content available');
+      assert.ok(html.includes('id="public-guides"')&&html.includes('id="how-it-works"')&&html.includes('id="upload-check"'),'Public homepage content and preflight checker available');
+      assert.ok(html.indexOf('id="upload-check"')<html.indexOf('id="welcome-form"'),'Useful public functionality before signup');
       for(const guide of expected.filter(url=>!['/','/about','/privacy','/terms','/help','/tools'].includes(new URL(url).pathname))) assert.ok(html.includes('href="'+new URL(guide).pathname+'"'),guide+' homepage discovery');
       assert.ok(!html.includes('href="/use/'),'No legacy links on homepage');
     }

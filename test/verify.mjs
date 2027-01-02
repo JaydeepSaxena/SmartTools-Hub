@@ -125,9 +125,13 @@ assert.ok(home.includes('id="public-guides"') && home.includes('id="how-it-works
 for (const guide of guideRoutes) assert.ok(home.includes('href="'+guide+'"'),'Direct crawlable homepage guide: '+guide);
 assert.equal([...home.matchAll(/<ul class="public-guide-links">([\s\S]*?)<\/ul>/g)].flatMap(x=>[...x[1].matchAll(/href="([^"]+)"/g)].map(m=>m[1])).length,21);
 assert.ok(!home.includes('href="/use/'),'Homepage links to public guides, never interactive tools');
-assert.match(sitemap,/<loc>https:\/\/smarttools-hub-e6q.pages.dev\/<\/loc><lastmod>2027-01-01<\/lastmod>/,'Significant homepage update recorded');
+assert.match(sitemap,/<loc>https:\/\/smarttools-hub-e6q.pages.dev\/<\/loc><lastmod>2027-01-02<\/lastmod>/,'Significant homepage update recorded');
 assert.ok(home.includes('<h1>SmartTools Hub:'), 'Visible homepage brand');
-assert.ok(home.includes('id="welcome-form"'), 'First landing includes actual signup form');
+assert.ok(home.includes('id="welcome-form"'), 'Optional signup form preserved');
+assert.ok(home.indexOf('id="upload-check"') < home.indexOf('id="public-guides"') && home.indexOf('id="public-guides"') < home.indexOf('id="welcome-form"'), 'Public utility and guides before optional registration');
+assert.ok(home.includes('src="/upload-check.js"'));
+new Script(readFileSync('upload-check.js','utf8'));
+assert.ok(readFileSync('tool-runtime.js','utf8').includes('Target not met.'));
 assert.ok(home.includes('id="welcome-login" href="/account?mode=login"'), 'Existing users can go to login directly');
 assert.ok(home.includes('id="welcome-fields" disabled'), 'Signup cannot submit before authentication initializes');
 assert.ok(home.includes('src="/welcome.js"'), 'Landing authentication controller');

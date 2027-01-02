@@ -178,6 +178,23 @@ try {
     if(format==='image/png')assert.equal(bytes.readUInt32BE(0),0x89504e47);
     if(format==='image/jpeg')assert.equal(bytes.readUInt16BE(0),0xffd8);
   }
+  async function imageTarget(){
+    await go('image-compressor');
+    await p.locator('#file').setInputFiles(img);
+    await p.locator('#target-kb').fill('10');
+    await p.locator('#run').click();
+    const bytes=await getDownload();assert.ok(bytes.length<=10000);
+    assert.match(await p.locator('#status').innerText(),/Target met/);
+    await p.locator('#format').selectOption('image/png');
+    await p.locator('#run').click();
+    assert.match(await p.locator('#status').innerText(),/Choose JPEG or WebP/);
+    const noise=Buffer.from(await p.evaluate(()=>{const c=document.createElement('canvas');c.width=500;c.height=500;const x=c.getContext('2d'),a=x.createImageData(500,500);let seed=12345;for(let i=0;i<a.data.length;i+=4){for(let j=0;j<3;j++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;a.data[i+j]=seed>>>24;}a.data[i+3]=255;}x.putImageData(a,0,0);return c.toDataURL('image/png').split(',')[1];}),'base64');
+    await p.locator('#file').setInputFiles({name:'noise.png',mimeType:'image/png',buffer:noise});
+    await p.locator('#format').selectOption('image/jpeg');await p.locator('#target-kb').fill('1');
+    await p.locator('#run').click();
+    const larger=await getDownload();assert.ok(larger.length>1000);
+    assert.match(await p.locator('#status').innerText(),/Target not met/);
+  }
   async function PDF(slug,files,count,configure){
     await go(slug);await p.locator('#file').setInputFiles(files);if(configure)await configure();
     await p.locator('#run').click();const bytes=await getDownload();
@@ -235,6 +252,37 @@ try {
 
   // Exercise account UI against a controlled Firebase SDK double. No real accounts,
   // passwords or email messages are created by the CI job.
+  await imageTarget();
+  console.log('PASS image target-size compression: attainable, impossible and unsupported PNG targets.');
+  const preflight=await ctx.newPage();
+  await preflight.goto(base);
+  // Sample and real files, actual signature rather than claimed MIME type.
+  await preflight.locator('#upload-sample').click();
+  await preflight.getByText('All selected checks passed',{exact:true}).waitFor();
+  assert.match(await preflight.locator('#upload-results').innerText(),/600 × 450 px/);
+  await preflight.locator('#upload-file').setInputFiles(img);
+  await preflight.locator('#upload-width').fill('80');
+  await preflight.locator('#upload-height').fill('40');
+  await preflight.locator('#upload-run').click();
+  await preflight.getByText('All selected checks passed',{exact:true}).waitFor();
+  await preflight.locator('#upload-width').fill('90');
+  await preflight.locator('#upload-run').click();
+  await preflight.getByText('Some checks need attention',{exact:true}).waitFor();
+  assert.match(await preflight.locator('#upload-results').innerText(),/80 × 40 px/);
+  await preflight.locator('#upload-file').setInputFiles({name:'pretend.png',mimeType:'image/png',buffer:Buffer.from('not an image')});
+  await preflight.locator('#upload-run').click();
+  await preflight.getByText('Some checks need attention',{exact:true}).waitFor();
+  assert.match(await preflight.locator('#upload-results').innerText(),/File signature is not/);
+  await preflight.locator('#upload-file').setInputFiles({name:'document.pdf',mimeType:'application/pdf',buffer:data});
+  await preflight.locator('#upload-format').selectOption('PDF');
+  await preflight.locator('#upload-width').fill('');await preflight.locator('#upload-height').fill('');
+  await preflight.locator('#upload-run').click();
+  await preflight.getByText('All selected checks passed',{exact:true}).waitFor();
+  assert.match(await preflight.locator('#upload-results').innerText(),/PDF signature and size checked only/);
+  await preflight.locator('#upload-limit').fill('0');await preflight.locator('#upload-run').click();
+  await preflight.getByText(/Maximum size must be a whole number/).waitFor();
+  await preflight.close();
+  console.log('PASS public upload checker: sample, image dimensions, forged file, PDF and invalid limit.');
   // First-run homepage registration uses the same auth operations as /account.
   const welcomeCtx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
   await routeFirebase(welcomeCtx);

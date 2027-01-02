@@ -12,6 +12,10 @@ https://smarttools-hub-e6q.pages.dev/
 
 Cloudflare Pages deploys the `main` branch automatically. Framework preset: None. Build command: empty. Output directory: `.`. The public sitemap and canonical URLs use the Cloudflare address. Internal HTML and JavaScript links use the exact extensionless routes, not redirecting `.html` URLs. Both `/sitemap.xml` and `/sitemap.txt` list the same 27 public URLs; the XML sitemap records the homepage’s significant content update in its lastmod field; `/robots.txt` declares both. `_headers` sets explicit sitemap/robots MIME types and conservative security headers. No account, private tool, or 404 URL belongs in the sitemap.
 
+## Upload preparation workflow
+
+The homepage now puts public tool links first and provides a local upload readiness checker. It checks JPEG/PNG/WebP/PDF signatures, matching extensions, exact file size and selected image dimensions. The sample file is generated in-browser. It does not inspect PDF pages or guarantee a destination accepts a file. The image compressor offers an optional target in decimal KB; it tries bounded lower-quality encodes and reports whether the actual file meets the target. Resize separately if needed. Optional registration remains below the public guides.
+
 ## Important limitations
 
 - PDF merge/split/images-to-PDF require pdf-lib 1.17.1 from jsDelivr, and PDF compression additionally requires pdfjs-dist 4.10.38. They need internet access. Files are handled locally in the browser, not sent to our own server.
